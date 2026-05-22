@@ -17,14 +17,16 @@
 /**
  * @brief Questa è la funzione che viene chiamata dopo un evento di interrupt.
  *
- * @param[in] arg Recupera il puntatore del dispositivo (passato al momento della registrazione).
+ * @param[in] arg Puntatore generico contenente varie informazioni.
  */
 static void IRAM_ATTR gpio_isr_handler(void *arg)
 {
     mcp23017_isr_event_t *event = (mcp23017_isr_event_t *)arg;
 
-    if (event->device->isr_callback)
-        event->device->isr_callback(event);
+    if (!event || !event->device->isr_callback)
+        return;
+    
+    event->device->isr_callback(event);
 }
 
 /**
