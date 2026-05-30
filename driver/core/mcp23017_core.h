@@ -14,8 +14,7 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
     typedef struct mcp23017_t mcp23017_t;
@@ -24,8 +23,7 @@ extern "C"
     /**
      * @brief Definisce i possibili errori restituiti dalle funzioni.
      */
-    typedef enum
-    {
+    typedef enum {
         MCP23017_ERR_OK = 0,
         MCP23017_ERR_INVALID_ARG,
         MCP23017_ERR_FAIL,
@@ -35,8 +33,7 @@ extern "C"
     /**
      * @brief Definisce i valori per le porte di interrupt.
      */
-    typedef enum
-    {
+    typedef enum {
         MCP23017_PORT_A = 0,
         MCP23017_PORT_B = 1,
     } mcp23017_port_t;
@@ -44,8 +41,7 @@ extern "C"
     /**
      * @brief Definisce le modalità di trigger dell'interrupt.
      */
-    typedef enum
-    {
+    typedef enum {
         MCP23017_INT_BOTH = 0,
         MCP23017_INT_FALLING,
         MCP23017_INT_RISING
@@ -54,8 +50,7 @@ extern "C"
     /**
      * @brief Contiene i campi dei registri per le porte A e B.
      */
-    typedef struct
-    {
+    typedef struct {
         uint8_t reg_iodir_a;
         uint8_t reg_iodir_b;
         uint8_t reg_ipol_a;
@@ -85,17 +80,22 @@ extern "C"
      * L'implementazione di queste funzioni spetta allo sviluppatore in base al tipo di platform.
      */
     typedef mcp23017_err_t (*mcp23017_read_register_t)(
-        void *handle, const uint8_t reg, uint8_t *data);
+        void *handle,
+        const uint8_t reg,
+        uint8_t *data
+    );
     typedef mcp23017_err_t (*mcp23017_write_register_t)(
-        void *handle, const uint8_t reg, const uint8_t data);
+        void *handle,
+        const uint8_t reg,
+        const uint8_t data
+    );
     typedef void (*mcp23017_isr_callback_t)(mcp23017_isr_event_t *event);
 
     /**
      * @brief Contiene la definizione delle funzioni per comunicare con l'hardware. La
      * loro implementazione è a carico dello sviluppatore in base all'hardware selezionato.
      */
-    typedef struct
-    {
+    typedef struct {
         mcp23017_read_register_t i2c_read;
         mcp23017_write_register_t i2c_write;
     } mcp23017_platform_t;
@@ -105,8 +105,7 @@ extern "C"
      * - Un riferimento al dispositivo;
      * - Il numero di porta che ha generato l'interupt.
      */
-    struct mcp23017_isr_event_t
-    {
+    struct mcp23017_isr_event_t {
         mcp23017_t *device;
         mcp23017_port_t port;
     };
@@ -114,8 +113,7 @@ extern "C"
     /**
      * @brief Contiene la struttura del dispositivo.
      */
-    struct mcp23017_t
-    {
+    struct mcp23017_t {
         void *i2c_bus_handle;                 // Handler del bus I2C
         void *i2c_device_handle;              // Handler dispositivo I2C
         uint8_t i2c_address;                  // Indirizzo I2C del dispositivo
@@ -160,7 +158,10 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_set_config(
-        mcp23017_t *device, const uint8_t bitmask, const uint8_t value);
+        mcp23017_t *device,
+        const uint8_t bitmask,
+        const uint8_t value
+    );
 
     /**
      * @brief Legge lo stato logico dei pin relativi alla porta specificata.
@@ -185,7 +186,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_set_gpio(
-        mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value);
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t gpio,
+        const uint8_t value
+    );
 
     /**
      * @brief Legge la direzione dei pin relativi alla porta specificata.
@@ -209,7 +214,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_set_direction(
-        mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value);
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t gpio,
+        const uint8_t value
+    );
 
     /**
      * @brief Legge la polarità dei pin relativi alla porta specificata.
@@ -234,7 +243,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_set_polarity(
-        mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value);
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t gpio,
+        const uint8_t value
+    );
 
     /**
      * @brief Restituisce lo stato dei pin aventi un pull-up attivo.
@@ -258,7 +271,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_set_pullup(
-        mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value);
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t gpio,
+        const uint8_t value
+    );
 
     /**
      * @brief Abilita gli interrupt dei pin selezionati nella bitmask.
@@ -272,7 +289,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_attach_int(
-        mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t mode);
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t gpio,
+        const uint8_t mode
+    );
 
     /**
      * @brief Disabilita gli interrupt dei pin selezionati nella bitmask.
@@ -321,7 +342,11 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_get_int_event(
-        mcp23017_t *device, const uint8_t port, uint8_t *source, uint8_t *state);
+        mcp23017_t *device,
+        const uint8_t port,
+        uint8_t *source,
+        uint8_t *state
+    );
 
     /**
      * @brief Registra la callback chiamata al verificarsi di un interrupt hardware.
@@ -332,7 +357,9 @@ extern "C"
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
     mcp23017_err_t mcp23017_register_isr_callback(
-        mcp23017_t *device, mcp23017_isr_callback_t callback);
+        mcp23017_t *device,
+        mcp23017_isr_callback_t callback
+    );
 
 #ifdef __cplusplus
 }

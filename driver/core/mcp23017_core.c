@@ -33,7 +33,8 @@
 /**
  * @brief Definizione dei registri per il bank 0 (default) e per il bank 1.
  */
-static const mcp23017_bank_t bank_0 = {.reg_iodir_a = 0x00,
+static const mcp23017_bank_t bank_0 = {
+    .reg_iodir_a = 0x00,
     .reg_iodir_b = 0x01,
     .reg_ipol_a = 0x02,
     .reg_ipol_b = 0x03,
@@ -54,9 +55,11 @@ static const mcp23017_bank_t bank_0 = {.reg_iodir_a = 0x00,
     .reg_gpio_a = 0x12,
     .reg_gpio_b = 0x13,
     .reg_olat_a = 0x14,
-    .reg_olat_b = 0x15};
+    .reg_olat_b = 0x15
+};
 
-static const mcp23017_bank_t bank_1 = {.reg_iodir_a = 0x00,
+static const mcp23017_bank_t bank_1 = {
+    .reg_iodir_a = 0x00,
     .reg_iodir_b = 0x10,
     .reg_ipol_a = 0x01,
     .reg_ipol_b = 0x11,
@@ -77,7 +80,8 @@ static const mcp23017_bank_t bank_1 = {.reg_iodir_a = 0x00,
     .reg_gpio_a = 0x09,
     .reg_gpio_b = 0x19,
     .reg_olat_a = 0x0A,
-    .reg_olat_b = 0x1A};
+    .reg_olat_b = 0x1A
+};
 
 /**
  * @brief Definizione delle maschere
@@ -142,7 +146,11 @@ static mcp23017_err_t write_register_8(mcp23017_t *device, const uint8_t reg, co
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
  */
 static mcp23017_err_t rmw_register_8(
-    mcp23017_t *device, const uint8_t reg, const uint8_t bitmask, const uint8_t value)
+    mcp23017_t *device,
+    const uint8_t reg,
+    const uint8_t bitmask,
+    const uint8_t value
+)
 {
     // Verifica il parametro
     if (!device)
@@ -255,7 +263,11 @@ mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t
 }
 
 mcp23017_err_t mcp23017_set_gpio(
-    mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value)
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t gpio,
+    const uint8_t value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -288,7 +300,11 @@ mcp23017_err_t mcp23017_get_direction(mcp23017_t *device, const uint8_t port, ui
 }
 
 mcp23017_err_t mcp23017_set_direction(
-    mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value)
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t gpio,
+    const uint8_t value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -321,7 +337,11 @@ mcp23017_err_t mcp23017_get_polarity(mcp23017_t *device, const uint8_t port, uin
 }
 
 mcp23017_err_t mcp23017_set_polarity(
-    mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value)
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t gpio,
+    const uint8_t value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -353,7 +373,11 @@ mcp23017_err_t mcp23017_get_pullup(mcp23017_t *device, const uint8_t port, uint8
 }
 
 mcp23017_err_t mcp23017_set_pullup(
-    mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t value)
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t gpio,
+    const uint8_t value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -368,7 +392,11 @@ mcp23017_err_t mcp23017_set_pullup(
 }
 
 mcp23017_err_t mcp23017_attach_int(
-    mcp23017_t *device, const uint8_t port, const uint8_t gpio, const uint8_t mode)
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t gpio,
+    const uint8_t mode
+)
 {
     // Verifica i parametri
     if (!device || !device->bank || port > 1 || mode > 2)
@@ -457,7 +485,11 @@ mcp23017_err_t mcp23017_get_int_source(mcp23017_t *device, const uint8_t port, u
 }
 
 mcp23017_err_t mcp23017_get_int_event(
-    mcp23017_t *device, const uint8_t port, uint8_t *source, uint8_t *state)
+    mcp23017_t *device,
+    const uint8_t port,
+    uint8_t *source,
+    uint8_t *state
+)
 {
     if (!device || !source || !state || port > 1)
         return MCP23017_ERR_INVALID_ARG;
@@ -491,21 +523,21 @@ mcp23017_err_t mcp23017_get_int_event(
 
     switch (device->int_mode[port])
     {
-        case MCP23017_INT_RISING:
-            result = rising & intf;
-            break;
+    case MCP23017_INT_RISING:
+        result = rising & intf;
+        break;
 
-        case MCP23017_INT_FALLING:
-            result = falling & intf;
-            break;
+    case MCP23017_INT_FALLING:
+        result = falling & intf;
+        break;
 
-        case MCP23017_INT_BOTH:
-            result = (rising | falling) & intf;
-            break;
+    case MCP23017_INT_BOTH:
+        result = (rising | falling) & intf;
+        break;
 
-        default:
-            result = 0x00;
-            break;
+    default:
+        result = 0x00;
+        break;
     }
 
     // Aggiorna lo stato precedente dei pin con lo stato attuale

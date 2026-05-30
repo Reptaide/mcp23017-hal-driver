@@ -14,8 +14,7 @@
 #include "mcp23017_core.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
     /**
@@ -28,13 +27,15 @@ extern "C"
      * @param[in] i2c_timeout           Valore del timeout I2C del dispositivo
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
-     * @retval MCP23017_ERR_FAIL        Errore nella configurazione dell'ISR o del pin.
+     * @retval MCP23017_ERR_FAIL        Errore nell'aggiunta del dispositivo sul bus I2C.
      */
-    mcp23017_err_t mcp23017_init_hal(mcp23017_t *device,
+    mcp23017_err_t mcp23017_init_hal(
+        mcp23017_t *device,
         i2c_master_bus_handle_t bus_handle,
         const uint8_t i2c_address,
         const uint32_t i2c_scl_speed,
-        const int32_t i2c_timeout);
+        const int32_t i2c_timeout
+    );
 
     /**
      * @brief Configura i pin di interrupt per le porta A, B e registra la ISR.
@@ -47,6 +48,22 @@ extern "C"
      * @retval MCP23017_ERR_FAIL        Errore nella configurazione dell'ISR o del pin.
      */
     mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8_t int_pin_b);
+
+    /**
+     * @brief Abilita o disabilita l'interrupt GPIO dell'ESP32 associato alla porta.
+     *
+     * @param[in] device                Dispositivo MCP23017.
+     * @param[in] port                  Valore della porta (0: porta A, 1: porta B).
+     * @param[in] enable                Stato di interrupt (0: disabilitato, 1: altrimenti).
+     * @retval MCP23017_ERR_OK          Successo.
+     * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore nell'impostare l'interrupt sull'ESP32.
+     */
+    mcp23017_err_t mcp23017_hal_set_int(
+        mcp23017_t *device,
+        const uint8_t port,
+        const uint8_t enable
+    );
 
 #ifdef __cplusplus
 }

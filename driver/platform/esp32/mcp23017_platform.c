@@ -11,8 +11,8 @@
 
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include "esp_attr.h"
+#include <stdint.h>
 
 /**
  * @brief Questa è la funzione che viene chiamata dopo un evento di interrupt.
@@ -25,7 +25,10 @@ static void IRAM_ATTR gpio_isr_handler(void *arg)
 
     if (!event || !event->device->isr_callback)
         return;
-    
+
+    // Essendo l'interrupt a livello, si disabilita l'interrupt sul pin
+    mcp23017_hal_set_int(event->device, (uint8_t)event->port, 0);
+
     event->device->isr_callback(event);
 }
 
@@ -54,7 +57,13 @@ static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t
 
     // Invia il comando di scrittura e lettura nel bus I2C
     status = i2c_master_transmit_receive(
-        (i2c_master_dev_handle_t)device->i2c_device_handle, &reg, 1, data, 1, device->i2c_timeout);
+        (i2c_master_dev_handle_t)device->i2c_device_handle,
+        &reg,
+        1,
+        data,
+        1,
+        device->i2c_timeout
+    );
 
     if (status == ESP_ERR_TIMEOUT)
         return MCP23017_ERR_TIMEOUT;
@@ -92,7 +101,11 @@ static mcp23017_err_t i2c_write_register(void *handle, const uint8_t reg, const 
     const uint8_t buffer[2] = {reg, data};
 
     status = i2c_master_transmit(
-        (i2c_master_dev_handle_t)device->i2c_device_handle, buffer, 2, device->i2c_timeout);
+        (i2c_master_dev_handle_t)device->i2c_device_handle,
+        buffer,
+        2,
+        device->i2c_timeout
+    );
 
     if (status == ESP_ERR_TIMEOUT)
         return MCP23017_ERR_TIMEOUT;
@@ -108,11 +121,13 @@ static const mcp23017_platform_t mcp23017_platform = {
     .i2c_write = i2c_write_register,
 };
 
-mcp23017_err_t mcp23017_init_hal(mcp23017_t *device,
+mcp23017_err_t mcp23017_init_hal(
+    mcp23017_t *device,
     i2c_master_bus_handle_t bus_handle,
     const uint8_t i2c_address,
     const uint32_t i2c_scl_speed,
-    const int32_t i2c_timeout)
+    const int32_t i2c_timeout
+)
 {
     // Verifica i parametri
     if (!device || !bus_handle)
@@ -166,7 +181,7 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
     {
         // Configurazione del pin INTA
         gpio_config_t int_pin_config_a = {
-            .intr_type = GPIO_INTR_NEGEDGE,        // Imposta l'interrupt active-low
+            .intr_type = GPIO_INTR_LOW_LEVEL,      // Imposta l'interrupt a livello
             .mode = GPIO_MODE_INPUT,               // Configura il pin come input
             .pin_bit_mask = (1ULL << int_pin_a),   // Valore del pin da configurare
             .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
@@ -195,7 +210,7 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
     {
         // Configurazione del pin INTB
         gpio_config_t int_pin_config_b = {
-            .intr_type = GPIO_INTR_NEGEDGE,        // Imposta l'interrupt active-low
+            .intr_type = GPIO_INTR_LOW_LEVEL,      // Imposta l'interrupt a livello
             .mode = GPIO_MODE_INPUT,               // Configura il pin come input
             .pin_bit_mask = (1ULL << int_pin_b),   // Valore del pin da configurare
             .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
@@ -219,6 +234,32 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
         if (status != ESP_OK)
             return MCP23017_ERR_FAIL;
     }
+
+    return MCP23017_ERR_OK;
+}
+
+mcp23017_err_t IRAM_ATTR mcp23017_hal_set_int(
+    mcp23017_t *device,
+    const uint8_t port,
+    const uint8_t enable
+)
+{
+    // Verifica i parametri
+    if (!device || port > 1)
+        return MCP23017_ERR_INVALID_ARG;
+
+    // Ottiene il valore del pin di interrupt
+    const int8_t int_pin = device->int_pin[port];
+
+    // Verifica se il pin della porta è configurato
+    if (int_pin <= GPIO_NUM_NC)
+        return MCP23017_ERR_INVALID_ARG;
+
+    // Abilita o disabilita l'interrupt
+    esp_err_t status = enable ? gpio_intr_enable(int_pin) : gpio_intr_disable(int_pin);
+
+    if (status != ESP_OK)
+        return MCP23017_ERR_FAIL;
 
     return MCP23017_ERR_OK;
 }

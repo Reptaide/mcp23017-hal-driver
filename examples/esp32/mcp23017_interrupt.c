@@ -12,7 +12,6 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/projdefs.h"
 #include "freertos/task.h"
 #include "mcp23017_core.h"
 #include "mcp23017_platform.h"
@@ -40,7 +39,8 @@ static QueueHandle_t mcp23017_event_queue = NULL;
  */
 static void print_reg_8(const char *name, const uint8_t value)
 {
-    ESP_LOGI(TAG,
+    ESP_LOGI(
+        TAG,
         "%s (D[7:0]): %u %u %u %u %u %u %u %u",
         name,
         (value >> 7) & 0x01,
@@ -50,7 +50,8 @@ static void print_reg_8(const char *name, const uint8_t value)
         (value >> 3) & 0x01,
         (value >> 2) & 0x01,
         (value >> 1) & 0x01,
-        (value >> 0) & 0x01);
+        (value >> 0) & 0x01
+    );
 }
 
 /**
@@ -86,8 +87,7 @@ static void mcp23017_task(void *arg)
 {
     mcp23017_t *device = (mcp23017_t *)arg;
     mcp23017_port_t port;
-    uint8_t events_a, state_a;
-    uint8_t events_b, state_b;
+    uint8_t events_a, state_a, src_a, events_b, state_b, src_b;
 
     for (;;)
     {
@@ -95,7 +95,8 @@ static void mcp23017_task(void *arg)
         if (xQueueReceive(mcp23017_event_queue, &port, portMAX_DELAY) == pdFALSE)
             continue;
 
-        for (;;)
+        // Drena tutti gli eventi finché nessun flag INTF resta attivo (INTA torna alto)
+        do
         {
             mcp23017_get_int_event(device, MCP23017_PORT_A, &events_a, &state_a);
             mcp23017_get_int_event(device, MCP23017_PORT_B, &events_b, &state_b);
@@ -111,7 +112,13 @@ static void mcp23017_task(void *arg)
                 print_reg_8("PORT B EVENTS", events_b);
                 print_reg_8("PORT B STATE", state_b);
             }
-        }
+
+            mcp23017_get_int_source(device, MCP23017_PORT_A, &src_a);
+            mcp23017_get_int_source(device, MCP23017_PORT_B, &src_b);
+        } while (src_a || src_b);
+
+        // Attiva nuovamente l'interrupt sul pin
+        mcp23017_hal_set_int(device, (uint8_t)port, 1);
     }
 }
 
@@ -143,7 +150,7 @@ void app_main(void)
 
     // Config 0b01000000, un solo pin di interrupt per entrambe le porte (mirror = 1)
     // Config 0b00000000, due pin di interrupt ognuno per una porta (mirror = 0)
-    uint8_t config = 0b00000000;
+    uint8_t config = 0b01000000;
     mcp23017_init_core(&device, config);
 
     mcp23017_get_config(&device, &config);
