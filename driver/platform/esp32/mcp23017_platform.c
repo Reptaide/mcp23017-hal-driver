@@ -179,16 +179,16 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
         if (status != ESP_OK)
             return MCP23017_ERR_FAIL;
 
+        // Aggiorna i campi del dispositivo per la porta A
+        device->int_pin[0] = int_pin_a;
+        device->isr_event[0].device = device;
+        device->isr_event[0].port = MCP23017_PORT_A;
+
         // Aggiunge l'ISR handler al GPIO specificato
         status = gpio_isr_handler_add(device->int_pin[0], gpio_isr_handler, &device->isr_event[0]);
 
         if (status != ESP_OK)
             return MCP23017_ERR_FAIL;
-
-        // Aggiorna i campi del dispositivo
-        device->int_pin[0] = int_pin_a;
-        device->isr_event[0].device = device;
-        device->isr_event[0].port = MCP23017_PORT_A;
     }
 
     if (int_pin_b > GPIO_NUM_NC)
@@ -208,16 +208,16 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
         if (status != ESP_OK)
             return MCP23017_ERR_FAIL;
 
+        // Aggiorna i campi del dispositivo per la porta B
+        device->int_pin[1] = int_pin_b;
+        device->isr_event[1].device = device;
+        device->isr_event[1].port = MCP23017_PORT_B;
+
         // Aggiunge l'ISR handler al GPIO specificato
         status = gpio_isr_handler_add(device->int_pin[1], gpio_isr_handler, &device->isr_event[1]);
 
         if (status != ESP_OK)
             return MCP23017_ERR_FAIL;
-
-        // Aggiorna i campi del dispositivo
-        device->int_pin[1] = int_pin_b;
-        device->isr_event[1].device = device;
-        device->isr_event[1].port = MCP23017_PORT_B;
     }
 
     return MCP23017_ERR_OK;

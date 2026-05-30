@@ -17,8 +17,6 @@
 #include "mcp23017_core.h"
 #include "mcp23017_platform.h"
 
-#include <stdio.h>
-
 #define I2C_ADDRESS 0x27        // Indirizzo di default
 #define I2C_PORT I2C_NUM_0      // Numero porta I2C
 #define I2C_PIN_SCL 10          // SCL
