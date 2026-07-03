@@ -123,9 +123,9 @@ static void mcp23017_task(void *arg)
 }
 
 /**
- * @brief Questa funzione serve a notificare un task quando avviene un interrupt hardware.
+ * @brief Callback invocata dalla ISR del MCP23017 per notificare il task di un nuovo evento.
  *
- * @param[in] context Contiene il puntatore al TaskHandle_t
+ * @param[in] event Evento che ha generato l'interrupt.
  */
 static void IRAM_ATTR mcp23017_isr_callback(mcp23017_isr_event_t *event)
 {
