@@ -117,7 +117,7 @@ static mcp23017_err_t i2c_write_register(void *handle, const uint8_t reg, const 
 }
 
 static const mcp23017_platform_t mcp23017_platform = {
-    .i2c_read = i2c_read_register,
+    .i2c_read  = i2c_read_register,
     .i2c_write = i2c_write_register,
 };
 
@@ -142,8 +142,8 @@ mcp23017_err_t mcp23017_init_hal(
     // Configura l'handle I2C del dispositivo
     i2c_device_config_t i2c_device_config = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = i2c_address,
-        .scl_speed_hz = i2c_scl_speed,
+        .device_address  = i2c_address,
+        .scl_speed_hz    = i2c_scl_speed,
     };
 
     // Inizializza il dispositivo sul bus I2C
@@ -153,18 +153,18 @@ mcp23017_err_t mcp23017_init_hal(
         return MCP23017_ERR_FAIL;
 
     // Inizializza i campi restanti del dispositivo
-    device->i2c_bus_handle = (void *)bus_handle;
+    device->i2c_bus_handle    = (void *)bus_handle;
     device->i2c_device_handle = (void *)device_handle;
-    device->i2c_address = i2c_address;
-    device->i2c_timeout = i2c_timeout;
-    device->int_pin[0] = GPIO_NUM_NC;
-    device->int_pin[1] = GPIO_NUM_NC;
-    device->int_mode[0] = MCP23017_INT_BOTH;
-    device->int_mode[1] = MCP23017_INT_BOTH;
+    device->i2c_address       = i2c_address;
+    device->i2c_timeout       = i2c_timeout;
+    device->int_pin[0]        = GPIO_NUM_NC;
+    device->int_pin[1]        = GPIO_NUM_NC;
+    device->int_mode[0]       = MCP23017_INT_BOTH;
+    device->int_mode[1]       = MCP23017_INT_BOTH;
     device->last_pin_state[0] = 0x00;
     device->last_pin_state[1] = 0x00;
-    device->isr_callback = NULL;
-    device->platform = &mcp23017_platform;
+    device->isr_callback      = NULL;
+    device->platform          = &mcp23017_platform;
 
     return MCP23017_ERR_OK;
 }
@@ -181,11 +181,11 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
     {
         // Configurazione del pin INTA
         gpio_config_t int_pin_config_a = {
-            .intr_type = GPIO_INTR_LOW_LEVEL,      // Imposta l'interrupt a livello
-            .mode = GPIO_MODE_INPUT,               // Configura il pin come input
+            .intr_type    = GPIO_INTR_LOW_LEVEL,   // Imposta l'interrupt a livello
+            .mode         = GPIO_MODE_INPUT,       // Configura il pin come input
             .pin_bit_mask = (1ULL << int_pin_a),   // Valore del pin da configurare
             .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
-            .pull_up_en = GPIO_PULLUP_ENABLE,      // Abilita il pull-up interno sul pin
+            .pull_up_en   = GPIO_PULLUP_ENABLE,    // Abilita il pull-up interno sul pin
         };
 
         // Applica la configurazione al GPIO
@@ -195,9 +195,9 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
             return MCP23017_ERR_FAIL;
 
         // Aggiorna i campi del dispositivo per la porta A
-        device->int_pin[0] = int_pin_a;
+        device->int_pin[0]          = int_pin_a;
         device->isr_event[0].device = device;
-        device->isr_event[0].port = MCP23017_PORT_A;
+        device->isr_event[0].port   = MCP23017_PORT_A;
 
         // Aggiunge l'ISR handler al GPIO specificato
         status = gpio_isr_handler_add(device->int_pin[0], gpio_isr_handler, &device->isr_event[0]);
@@ -210,11 +210,11 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
     {
         // Configurazione del pin INTB
         gpio_config_t int_pin_config_b = {
-            .intr_type = GPIO_INTR_LOW_LEVEL,      // Imposta l'interrupt a livello
-            .mode = GPIO_MODE_INPUT,               // Configura il pin come input
+            .intr_type    = GPIO_INTR_LOW_LEVEL,   // Imposta l'interrupt a livello
+            .mode         = GPIO_MODE_INPUT,       // Configura il pin come input
             .pin_bit_mask = (1ULL << int_pin_b),   // Valore del pin da configurare
             .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
-            .pull_up_en = GPIO_PULLUP_ENABLE,      // Disabilita il pull-up interno sul pin
+            .pull_up_en   = GPIO_PULLUP_ENABLE,    // Disabilita il pull-up interno sul pin
         };
 
         // Applica la configurazione al GPIO
@@ -224,9 +224,9 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
             return MCP23017_ERR_FAIL;
 
         // Aggiorna i campi del dispositivo per la porta B
-        device->int_pin[1] = int_pin_b;
+        device->int_pin[1]          = int_pin_b;
         device->isr_event[1].device = device;
-        device->isr_event[1].port = MCP23017_PORT_B;
+        device->isr_event[1].port   = MCP23017_PORT_B;
 
         // Aggiunge l'ISR handler al GPIO specificato
         status = gpio_isr_handler_add(device->int_pin[1], gpio_isr_handler, &device->isr_event[1]);
@@ -238,11 +238,8 @@ mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t IRAM_ATTR mcp23017_hal_set_int(
-    mcp23017_t *device,
-    const uint8_t port,
-    const uint8_t enable
-)
+mcp23017_err_t IRAM_ATTR
+mcp23017_hal_set_int(mcp23017_t *device, const uint8_t port, const uint8_t enable)
 {
     // Verifica i parametri
     if (!device || port > 1)

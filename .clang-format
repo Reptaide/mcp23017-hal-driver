@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://json.schemastore.org/clang-format-21.x.json
+# Stile del codice C/C++ (clang-format / clangd). Uguale in tutte le repo.
+BasedOnStyle: LLVM
+
+# === Indentazione e larghezza ===
+IndentWidth: 4                                  # 4 spazi per livello di indentazione
+ColumnLimit: 100                                # larghezza massima della riga
+ContinuationIndentWidth: 4                      # indent delle righe di continuazione
+
+# === Wrapping chiamate / dichiarazioni che superano ColumnLimit ===
+# Comportamento "stile Python": rompe dopo `(`, ogni param/arg su riga propria,
+# `)` chiusa su riga propria. Stesso per chiamate e dichiarazioni.
+AlignAfterOpenBracket: BlockIndent              # rompe dopo `(` e chiude `)` su riga propria
+BinPackArguments: false                         # chiamate: un argomento per riga
+BinPackParameters: false                        # dichiarazioni: un parametro per riga
+AllowAllArgumentsOnNextLine: false              # vieta il fallback "tutti gli arg sulla riga sotto"
+AllowAllParametersOfDeclarationOnNextLine: false # idem per i parametri di dichiarazione
+
+# === Return type ===
+BreakAfterReturnType: Automatic                 # mai a capo forzato tra return type e nome funzione
+PenaltyReturnTypeOnItsOwnLine: 10000            # scoraggia fortemente il break del return type
+
+# === Stile delle graffe ===
+BreakBeforeBraces: Custom                       # usa le regole granulari di BraceWrapping
+BraceWrapping:
+    AfterFunction: true                         # `{` a capo SOLO nelle definizioni di funzione
+    AfterClass: false                           # struct/class: `{` attaccato
+    AfterControlStatement: Always               # if/for/while: `{` sempre a capo
+    AfterEnum: false                            # enum: `{` attaccato
+    AfterStruct: false                          # struct: `{` attaccato
+    AfterUnion: false                           # union: `{` attaccato
+    AfterExternBlock: false                     # extern "C": `{` attaccato
+    BeforeElse: false                           # `} else` sulla stessa riga
+    BeforeWhile: false                          # `} while` (do/while) sulla stessa riga
+    SplitEmptyFunction: true                    # corpo `{}` vuoto: comunque su due righe
+
+# === Blocchi speciali ===
+IndentExternBlock: Indent                       # indenta il body di extern "C" { ... }
+
+# === Allineamenti ===
+AlignOperands: DontAlign                        # niente allineamento operandi (rispetta indent 4)
+AlignTrailingComments: true                     # allinea i commenti a fine riga (campi di struct, define)
+AlignConsecutiveAssignments:                    # allinea gli `=` consecutivi (valori degli enum)
+    Enabled: true
+    AcrossEmptyLines: false                     # solo blocchi contigui: una riga vuota interrompe
+    AcrossComments: false                       # una riga di solo commento interrompe
+AlignConsecutiveMacros:                         # allinea i valori dei #define consecutivi
+    Enabled: true
+    AcrossEmptyLines: false                     # solo blocchi contigui: una riga vuota interrompe
+    AcrossComments: false                       # una riga di solo commento interrompe

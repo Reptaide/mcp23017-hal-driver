@@ -2,6 +2,8 @@
 *
 
 # Abilita i seguenti file
+!.clang-format
+!.editorconfig
 !.gitignore
 !LICENSE
 !README.md

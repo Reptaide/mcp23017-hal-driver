@@ -34,64 +34,64 @@
  * @brief Definizione dei registri per il bank 0 (default) e per il bank 1.
  */
 static const mcp23017_bank_t bank_0 = {
-    .reg_iodir_a = 0x00,
-    .reg_iodir_b = 0x01,
-    .reg_ipol_a = 0x02,
-    .reg_ipol_b = 0x03,
+    .reg_iodir_a   = 0x00,
+    .reg_iodir_b   = 0x01,
+    .reg_ipol_a    = 0x02,
+    .reg_ipol_b    = 0x03,
     .reg_gpinten_a = 0x04,
     .reg_gpinten_b = 0x05,
-    .reg_defval_a = 0x06,
-    .reg_defval_b = 0x07,
-    .reg_intcon_a = 0x08,
-    .reg_intcon_b = 0x09,
-    .reg_iocon_a = 0x0A, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_iocon_b = 0x0B, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_gppu_a = 0x0C,
-    .reg_gppu_b = 0x0D,
-    .reg_intf_a = 0x0E,
-    .reg_intf_b = 0x0F,
-    .reg_intcap_a = 0x10,
-    .reg_intcap_b = 0x11,
-    .reg_gpio_a = 0x12,
-    .reg_gpio_b = 0x13,
-    .reg_olat_a = 0x14,
-    .reg_olat_b = 0x15
+    .reg_defval_a  = 0x06,
+    .reg_defval_b  = 0x07,
+    .reg_intcon_a  = 0x08,
+    .reg_intcon_b  = 0x09,
+    .reg_iocon_a   = 0x0A, // Il registro IOCON ha due indirizzi, ma sono equivalenti
+    .reg_iocon_b   = 0x0B, // Il registro IOCON ha due indirizzi, ma sono equivalenti
+    .reg_gppu_a    = 0x0C,
+    .reg_gppu_b    = 0x0D,
+    .reg_intf_a    = 0x0E,
+    .reg_intf_b    = 0x0F,
+    .reg_intcap_a  = 0x10,
+    .reg_intcap_b  = 0x11,
+    .reg_gpio_a    = 0x12,
+    .reg_gpio_b    = 0x13,
+    .reg_olat_a    = 0x14,
+    .reg_olat_b    = 0x15
 };
 
 static const mcp23017_bank_t bank_1 = {
-    .reg_iodir_a = 0x00,
-    .reg_iodir_b = 0x10,
-    .reg_ipol_a = 0x01,
-    .reg_ipol_b = 0x11,
+    .reg_iodir_a   = 0x00,
+    .reg_iodir_b   = 0x10,
+    .reg_ipol_a    = 0x01,
+    .reg_ipol_b    = 0x11,
     .reg_gpinten_a = 0x02,
     .reg_gpinten_b = 0x12,
-    .reg_defval_a = 0x03,
-    .reg_defval_b = 0x13,
-    .reg_intcon_a = 0x04,
-    .reg_intcon_b = 0x14,
-    .reg_iocon_a = 0x05, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_iocon_b = 0x15, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_gppu_a = 0x06,
-    .reg_gppu_b = 0x16,
-    .reg_intf_a = 0x07,
-    .reg_intf_b = 0x17,
-    .reg_intcap_a = 0x08,
-    .reg_intcap_b = 0x18,
-    .reg_gpio_a = 0x09,
-    .reg_gpio_b = 0x19,
-    .reg_olat_a = 0x0A,
-    .reg_olat_b = 0x1A
+    .reg_defval_a  = 0x03,
+    .reg_defval_b  = 0x13,
+    .reg_intcon_a  = 0x04,
+    .reg_intcon_b  = 0x14,
+    .reg_iocon_a   = 0x05, // Il registro IOCON ha due indirizzi, ma sono equivalenti
+    .reg_iocon_b   = 0x15, // Il registro IOCON ha due indirizzi, ma sono equivalenti
+    .reg_gppu_a    = 0x06,
+    .reg_gppu_b    = 0x16,
+    .reg_intf_a    = 0x07,
+    .reg_intf_b    = 0x17,
+    .reg_intcap_a  = 0x08,
+    .reg_intcap_b  = 0x18,
+    .reg_gpio_a    = 0x09,
+    .reg_gpio_b    = 0x19,
+    .reg_olat_a    = 0x0A,
+    .reg_olat_b    = 0x1A
 };
 
 /**
  * @brief Definizione delle maschere
  */
-static const uint8_t MASK_REG_IOCON_BANK = 0x80;
+static const uint8_t MASK_REG_IOCON_BANK   = 0x80;
 static const uint8_t MASK_REG_IOCON_MIRROR = 0x40;
-static const uint8_t MASK_REG_IOCON_SEQOP = 0x20;
+static const uint8_t MASK_REG_IOCON_SEQOP  = 0x20;
 static const uint8_t MASK_REG_IOCON_DISSLW = 0x10;
-static const uint8_t MASK_REG_IOCON_HAEN = 0x08;
-static const uint8_t MASK_REG_IOCON_ODR = 0x04;
+static const uint8_t MASK_REG_IOCON_HAEN   = 0x08;
+static const uint8_t MASK_REG_IOCON_ODR    = 0x04;
 static const uint8_t MASK_REG_IOCON_INTPOL = 0x02;
 
 /**
@@ -516,7 +516,7 @@ mcp23017_err_t mcp23017_get_int_event(
     uint8_t curr = intcap;
 
     // Determina l'edge del trigger
-    uint8_t rising = (~prev) & curr;
+    uint8_t rising  = (~prev) & curr;
     uint8_t falling = prev & (~curr);
 
     uint8_t result = 0;
