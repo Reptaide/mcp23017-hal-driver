@@ -119,8 +119,8 @@ extern "C" {
         uint8_t i2c_address;                  // Indirizzo I2C del dispositivo
         int32_t i2c_timeout;                  // Timeout I2C del dispositivo
         int8_t int_pin[2];                    // Pin di interrupt per le porte A/B
-        uint8_t int_mode[2];                  // Modalità di interrupt per le porte A/B
-        uint8_t last_pin_state[2];            // Ultimo INTCAP dei pin per le porte A/B
+        uint8_t int_rising[2];                // Pin che segnalano la salita per le porte A/B
+        uint8_t int_falling[2];               // Pin che segnalano la discesa per le porte A/B
         mcp23017_isr_event_t isr_event[2];    // Lista degli eventi di interrupt per ogni porta
         mcp23017_isr_callback_t isr_callback; // Funzione chiamata all'arrivo di un interrupt
         const mcp23017_bank_t *bank;          // Puntatore alla mappa dei registri
@@ -300,7 +300,8 @@ extern "C" {
     );
 
     /**
-     * @brief Abilita gli interrupt dei pin selezionati nella bitmask.
+     * @brief Abilita gli interrupt dei pin selezionati nella bitmask. Ogni pin mantiene la propria
+     * modalità. Cancella un eventuale interrupt in attesa sulla porta.
      *
      * @param[in] device                Dispositivo MCP23017.
      * @param[in] port                  Valore della porta (0: porta A, 1: porta B).
@@ -364,10 +365,13 @@ extern "C" {
      * @brief Restituisce i pin che hanno generato l'interrupt con il relativo stato logico tenendo
      * conto della modalità di trigger dell'interrupt. Resetta inoltre lo stato di interrupt.
      *
+     * Con un interrupt in attesa il chip non segnala altri cambi. Per leggere lo stato attuale dei
+     * pin usare mcp23017_get_gpio.
+     *
      * @param[in]  device               Dispositivo MCP23017.
      * @param[in]  port                 Valore della porta (0: porta A, 1: porta B).
      * @param[out] source               Bitmask dei pin (0: no interrupt, 1: altrimenti).
-     * @param[out] state                Bitmask dello stato logico dei pin (0: basso, 1: alto).
+     * @param[out] state                Stato dei pin al momento dell'interrupt (0: basso, 1: alto).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.

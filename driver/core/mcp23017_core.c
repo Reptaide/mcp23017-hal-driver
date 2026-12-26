@@ -187,14 +187,6 @@ mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config)
     // Applica la configurazione al dispositivo
     MCP23017_ERROR_CHECK(mcp23017_set_config(device, 0xFF, config));
 
-    // Inizializza lo stato precedente dei pin per le porte A/B
-    uint8_t gpio = 0;
-    MCP23017_ERROR_CHECK(mcp23017_get_gpio(device, MCP23017_PORT_A, &gpio));
-    device->last_pin_state[MCP23017_PORT_A] = gpio;
-
-    MCP23017_ERROR_CHECK(mcp23017_get_gpio(device, MCP23017_PORT_B, &gpio));
-    device->last_pin_state[MCP23017_PORT_B] = gpio;
-
     return MCP23017_ERR_OK;
 }
 
@@ -421,15 +413,19 @@ mcp23017_err_t mcp23017_attach_int(
     // Disabilita la comparazione dei bit con DEFVAL impostando a zero INTCON
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_intcon, gpio, 0x00));
 
-    // Abilita gli interrupt sui pin
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpinten, gpio, gpio));
-
-    // Salva la modalità di attivazione degli eventi di interrupt
-    device->int_mode[port] = mode;
-
-    // Resetta eventuali interrupt attivi sulla porta
+    // Legge la porta per ignorare i cambi avvenuti prima dell'abilitazione
     uint8_t dummy = 0;
     MCP23017_ERROR_CHECK(mcp23017_get_int_state(device, port, &dummy));
+
+    // Salva i fronti da segnalare per i soli pin selezionati
+    const uint8_t rising  = (mode != MCP23017_INT_FALLING) ? gpio : 0x00;
+    const uint8_t falling = (mode != MCP23017_INT_RISING) ? gpio : 0x00;
+
+    device->int_rising[port]  = (device->int_rising[port] & ~gpio) | rising;
+    device->int_falling[port] = (device->int_falling[port] & ~gpio) | falling;
+
+    // Abilita gli interrupt sui pin
+    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpinten, gpio, gpio));
 
     return MCP23017_ERR_OK;
 }
@@ -518,6 +514,7 @@ mcp23017_err_t mcp23017_get_int_event(
     if (!intf)
     {
         *source = 0x00;
+        *state  = 0x00;
         return MCP23017_ERR_OK;
     }
 
@@ -525,41 +522,12 @@ mcp23017_err_t mcp23017_get_int_event(
     uint8_t intcap = 0;
     MCP23017_ERROR_CHECK(mcp23017_get_int_state(device, port, &intcap));
 
-    *state = intcap;
+    // INTF: pin cambiati. INTCAP: nuovo livello dei pin (0: discesa, 1: salita)
+    const uint8_t rising  = intcap & device->int_rising[port];
+    const uint8_t falling = ~intcap & device->int_falling[port];
 
-    // Definisce lo stato precedente e attuale dei pin
-    uint8_t prev = device->last_pin_state[port];
-    uint8_t curr = intcap;
-
-    // Determina l'edge del trigger
-    uint8_t rising  = (~prev) & curr;
-    uint8_t falling = prev & (~curr);
-
-    uint8_t result = 0;
-
-    switch (device->int_mode[port])
-    {
-    case MCP23017_INT_RISING:
-        result = rising & intf;
-        break;
-
-    case MCP23017_INT_FALLING:
-        result = falling & intf;
-        break;
-
-    case MCP23017_INT_BOTH:
-        result = (rising | falling) & intf;
-        break;
-
-    default:
-        result = 0x00;
-        break;
-    }
-
-    // Aggiorna lo stato precedente dei pin con lo stato attuale
-    device->last_pin_state[port] = curr;
-
-    *source = result;
+    *source = intf & (rising | falling);
+    *state  = intcap;
 
     return MCP23017_ERR_OK;
 }

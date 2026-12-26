@@ -159,10 +159,10 @@ mcp23017_err_t mcp23017_init_hal(
     device->i2c_timeout       = i2c_timeout;
     device->int_pin[0]        = GPIO_NUM_NC;
     device->int_pin[1]        = GPIO_NUM_NC;
-    device->int_mode[0]       = MCP23017_INT_BOTH;
-    device->int_mode[1]       = MCP23017_INT_BOTH;
-    device->last_pin_state[0] = 0x00;
-    device->last_pin_state[1] = 0x00;
+    device->int_rising[0]     = 0x00;
+    device->int_rising[1]     = 0x00;
+    device->int_falling[0]    = 0x00;
+    device->int_falling[1]    = 0x00;
     device->isr_callback      = NULL;
     device->platform          = &mcp23017_platform;
 
