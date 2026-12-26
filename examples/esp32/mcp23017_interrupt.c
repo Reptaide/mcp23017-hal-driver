@@ -20,7 +20,7 @@
 #define I2C_PORT         I2C_NUM_0 // Numero porta I2C
 #define I2C_PIN_SCL      10        // SCL
 #define I2C_PIN_SDA      11        // SDA
-#define I2C_SCL_SPEED_HZ 100000    // 100 kHz
+#define I2C_SCL_SPEED_HZ 100000    // Velocità del bus I2C, range [100, 400] kHz
 #define I2C_TIMEOUT      200       // Timeout I2C in ms
 #define INT_A_PIN        13        // Interrupt porta A
 #define INT_B_PIN        14        // Interrupt porta B
