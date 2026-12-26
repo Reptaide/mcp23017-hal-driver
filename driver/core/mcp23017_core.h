@@ -54,12 +54,14 @@ extern "C" {
     typedef mcp23017_err_t (*mcp23017_read_register_t)(
         void *handle,
         const uint8_t reg,
+        const size_t length,
         uint8_t *data
     );
     typedef mcp23017_err_t (*mcp23017_write_register_t)(
         void *handle,
         const uint8_t reg,
-        const uint8_t data
+        const size_t length,
+        const uint8_t *data
     );
     typedef void (*mcp23017_isr_callback_t)(mcp23017_isr_event_t *event);
 
@@ -173,6 +175,36 @@ extern "C" {
         const uint8_t port,
         const uint8_t gpio,
         const uint8_t value
+    );
+
+    /**
+     * @brief Legge in burst lo stato logico dei pin delle porte A e B. Cancella gli eventuali
+     * interrupt in attesa sulle due porte.
+     *
+     * @param[in]  device               Dispositivo MCP23017.
+     * @param[out] value                Stato dei pin (bit [0-7]: porta A, bit [8-15]: porta B).
+     * @retval MCP23017_ERR_OK          Successo.
+     * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
+     */
+    mcp23017_err_t mcp23017_get_gpio_all(mcp23017_t *device, uint16_t *value);
+
+    /**
+     * @brief Imposta in burst lo stato logico dei pin di output delle porte A e B.
+     *
+     * @param[in] device                Dispositivo MCP23017.
+     * @param[in] gpio                  Pin da modificare (bit [0-7]: porta A, bit [8-15]: porta B).
+     * @param[in] value                 Stato dei pin (bit [0-7]: porta A, bit [8-15]: porta B).
+     * @retval MCP23017_ERR_OK          Successo.
+     * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
+     */
+    mcp23017_err_t mcp23017_set_gpio_all(
+        mcp23017_t *device,
+        const uint16_t gpio,
+        const uint16_t value
     );
 
     /**
@@ -355,6 +387,24 @@ extern "C" {
         const uint8_t port,
         uint8_t *source,
         uint8_t *state
+    );
+
+    /**
+     * @brief Restituisce gli eventi di interrupt delle porte A e B, come mcp23017_get_int_event.
+     * Utile quando un solo pin di interrupt segnala entrambe le porte (bit MIRROR a 1).
+     *
+     * @param[in]  device               Dispositivo MCP23017.
+     * @param[out] source               Pin (bit [0-7]: porta A, bit [8-15]: porta B).
+     * @param[out] state                Stato dei pin (0x00 per una porta senza interrupt).
+     * @retval MCP23017_ERR_OK          Successo.
+     * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
+     */
+    mcp23017_err_t mcp23017_get_int_event_all(
+        mcp23017_t *device,
+        uint16_t *source,
+        uint16_t *state
     );
 
     /**

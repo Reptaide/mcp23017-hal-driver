@@ -13,6 +13,7 @@
 #include "driver/i2c_master.h"
 #include "esp_attr.h"
 #include <stdint.h>
+#include <string.h>
 
 /**
  * @brief Questa è la funzione che viene chiamata dopo un evento di interrupt.
@@ -44,10 +45,15 @@ static void IRAM_ATTR gpio_isr_handler(void *arg)
  * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t *data)
+static mcp23017_err_t i2c_read_register(
+    void *handle,
+    const uint8_t reg,
+    const size_t length,
+    uint8_t *data
+)
 {
     // Verifica i parametri
-    if (!handle || !data)
+    if (!handle || !data || length == 0U)
         return MCP23017_ERR_INVALID_ARG;
 
     esp_err_t status = ESP_OK;
@@ -61,7 +67,7 @@ static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t
         &reg,
         1,
         data,
-        1,
+        length,
         device->i2c_timeout
     );
 
@@ -86,10 +92,15 @@ static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t
  * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t i2c_write_register(void *handle, const uint8_t reg, const uint8_t data)
+static mcp23017_err_t i2c_write_register(
+    void *handle,
+    const uint8_t reg,
+    const size_t length,
+    const uint8_t *data
+)
 {
-    // Verifica il parametro
-    if (!handle)
+    // Verifica i parametri
+    if (!handle || !data || length == 0U || length > 2U)
         return MCP23017_ERR_INVALID_ARG;
 
     esp_err_t status = ESP_OK;
@@ -97,13 +108,14 @@ static mcp23017_err_t i2c_write_register(void *handle, const uint8_t reg, const 
     // Ottiene la struttura del dispositivo
     mcp23017_t *device = (mcp23017_t *)handle;
 
-    // Alloca un buffer statico di 2 byte
-    const uint8_t buffer[2] = {reg, data};
+    // Alloca un buffer di 3 byte: 1 byte per il registro + 2 byte per le porte A e B
+    uint8_t buffer[3] = {reg};
+    memcpy(&buffer[1], data, length);
 
     status = i2c_master_transmit(
         (i2c_master_dev_handle_t)device->i2c_device_handle,
         buffer,
-        2,
+        length + 1U,
         device->i2c_timeout
     );
 
