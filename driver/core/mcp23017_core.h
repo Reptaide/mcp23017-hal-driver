@@ -48,34 +48,6 @@ extern "C" {
     } mcp23017_int_mode_t;
 
     /**
-     * @brief Contiene i campi dei registri per le porte A e B.
-     */
-    typedef struct {
-        uint8_t reg_iodir_a;
-        uint8_t reg_iodir_b;
-        uint8_t reg_ipol_a;
-        uint8_t reg_ipol_b;
-        uint8_t reg_gpinten_a;
-        uint8_t reg_gpinten_b;
-        uint8_t reg_defval_a;
-        uint8_t reg_defval_b;
-        uint8_t reg_intcon_a;
-        uint8_t reg_intcon_b;
-        uint8_t reg_iocon_a;
-        uint8_t reg_iocon_b;
-        uint8_t reg_gppu_a;
-        uint8_t reg_gppu_b;
-        uint8_t reg_intf_a;
-        uint8_t reg_intf_b;
-        uint8_t reg_intcap_a;
-        uint8_t reg_intcap_b;
-        uint8_t reg_gpio_a;
-        uint8_t reg_gpio_b;
-        uint8_t reg_olat_a;
-        uint8_t reg_olat_b;
-    } mcp23017_bank_t;
-
-    /**
      * @brief Il seguente codice definisce un modello (template) di firma per le seguenti funzioni.
      * L'implementazione di queste funzioni spetta allo sviluppatore in base al tipo di platform.
      */
@@ -123,7 +95,6 @@ extern "C" {
         uint8_t int_falling[2];               // Pin che segnalano la discesa per le porte A/B
         mcp23017_isr_event_t isr_event[2];    // Lista degli eventi di interrupt per ogni porta
         mcp23017_isr_callback_t isr_callback; // Funzione chiamata all'arrivo di un interrupt
-        const mcp23017_bank_t *bank;          // Puntatore alla mappa dei registri
         const mcp23017_platform_t *platform;  // Puntatore alla struttura platform
     };
 
@@ -131,8 +102,10 @@ extern "C" {
      * @brief Inizializza il core del dispositivo MCP23017. I GPIO GPA7 e GPB7 non devono essere
      * utilizzati come GPIO di input perché possono interferire con il GPIO SDA del protocollo I2C.
      *
+     * Riporta i registri ai valori di accensione: i pin tornano input e le uscite si spengono.
+     *
      * @param[in] device                Dispositivo MCP23017.
-     * @param[in] config                Valore per la configurazione del dispositivo.
+     * @param[in] config                Configurazione del dispositivo (il bit BANK deve essere 0).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
@@ -153,7 +126,7 @@ extern "C" {
     mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value);
 
     /**
-     * @brief Applica la configurazione al dispositivo.
+     * @brief Applica la configurazione al dispositivo. Il bit BANK non può essere impostato a 1.
      *
      * @param[in] device                Dispositivo MCP23017.
      * @param[in] bitmask               Bitmask dei bit da modificare.
@@ -170,7 +143,8 @@ extern "C" {
     );
 
     /**
-     * @brief Legge lo stato logico dei pin relativi alla porta specificata.
+     * @brief Legge lo stato logico dei pin relativi alla porta specificata. Cancella un eventuale
+     * interrupt in attesa sulla porta.
      *
      * @param[in]  device               Dispositivo MCP23017.
      * @param[in]  port                 Valore della porta (0: porta A, 1: porta B).
@@ -183,8 +157,7 @@ extern "C" {
     mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
     /**
-     * @brief Imposta lo stato logico dei pin relativo alla porta specificata. La scrittura di
-     * questo registro modifica il registro Output Latch (OLAT).
+     * @brief Imposta lo stato logico dei pin di output relativi alla porta specificata.
      *
      * @param[in] device                Dispositivo MCP23017.
      * @param[in] port                  Valore della porta (0: porta A, 1: porta B).

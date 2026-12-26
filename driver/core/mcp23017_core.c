@@ -26,65 +26,27 @@
 #define MCP23017_INPUT_CHECK(device, port)                                                         \
     do                                                                                             \
     {                                                                                              \
-        if (!device || !device->bank || port > 1)                                                  \
+        if (!device || port > 1)                                                                   \
             return MCP23017_ERR_INVALID_ARG;                                                       \
     } while (0)
 
 /**
- * @brief Definizione dei registri per il bank 0 (default) e per il bank 1.
+ * @brief Definizione dei registri della porta A. Quelli della porta B sono all'indirizzo seguente.
  */
-static const mcp23017_bank_t bank_0 = {
-    .reg_iodir_a   = 0x00,
-    .reg_iodir_b   = 0x01,
-    .reg_ipol_a    = 0x02,
-    .reg_ipol_b    = 0x03,
-    .reg_gpinten_a = 0x04,
-    .reg_gpinten_b = 0x05,
-    .reg_defval_a  = 0x06,
-    .reg_defval_b  = 0x07,
-    .reg_intcon_a  = 0x08,
-    .reg_intcon_b  = 0x09,
-    .reg_iocon_a   = 0x0A, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_iocon_b   = 0x0B, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_gppu_a    = 0x0C,
-    .reg_gppu_b    = 0x0D,
-    .reg_intf_a    = 0x0E,
-    .reg_intf_b    = 0x0F,
-    .reg_intcap_a  = 0x10,
-    .reg_intcap_b  = 0x11,
-    .reg_gpio_a    = 0x12,
-    .reg_gpio_b    = 0x13,
-    .reg_olat_a    = 0x14,
-    .reg_olat_b    = 0x15
-};
+static const uint8_t REG_IODIR   = 0x00U;
+static const uint8_t REG_IPOL    = 0x02U;
+static const uint8_t REG_GPINTEN = 0x04U;
+static const uint8_t REG_DEFVAL  = 0x06U;
+static const uint8_t REG_INTCON  = 0x08U;
+static const uint8_t REG_IOCON   = 0x0AU; // In comune tra le due porte
+static const uint8_t REG_GPPU    = 0x0CU;
+static const uint8_t REG_INTF    = 0x0EU;
+static const uint8_t REG_INTCAP  = 0x10U;
+static const uint8_t REG_GPIO    = 0x12U;
+static const uint8_t REG_OLAT    = 0x14U;
 
-static const mcp23017_bank_t bank_1 = {
-    .reg_iodir_a   = 0x00,
-    .reg_iodir_b   = 0x10,
-    .reg_ipol_a    = 0x01,
-    .reg_ipol_b    = 0x11,
-    .reg_gpinten_a = 0x02,
-    .reg_gpinten_b = 0x12,
-    .reg_defval_a  = 0x03,
-    .reg_defval_b  = 0x13,
-    .reg_intcon_a  = 0x04,
-    .reg_intcon_b  = 0x14,
-    .reg_iocon_a   = 0x05, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_iocon_b   = 0x15, // Il registro IOCON ha due indirizzi, ma sono equivalenti
-    .reg_gppu_a    = 0x06,
-    .reg_gppu_b    = 0x16,
-    .reg_intf_a    = 0x07,
-    .reg_intf_b    = 0x17,
-    .reg_intcap_a  = 0x08,
-    .reg_intcap_b  = 0x18,
-    .reg_gpio_a    = 0x09,
-    .reg_gpio_b    = 0x19,
-    .reg_olat_a    = 0x0A,
-    .reg_olat_b    = 0x1A
-};
-
-// Bit BANK di IOCON: seleziona la mappa dei registri
-static const uint8_t MASK_REG_IOCON_BANK = 0x80;
+// Bit BANK di IOCON: deve restare a 0, altrimenti cambiano gli indirizzi dei registri
+static const uint8_t MASK_REG_IOCON_BANK = 0x80U;
 
 /**
  * @brief Legge un byte (8 bit) da un registro del dispositivo, tramite il protocollo I2C.
@@ -170,22 +132,32 @@ static mcp23017_err_t rmw_register_8(
     return MCP23017_ERR_OK;
 }
 
-static inline uint8_t select_reg(const uint8_t reg_a, const uint8_t reg_b, const uint8_t port)
-{
-    return port == 0 ? reg_a : reg_b;
-}
-
 mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config)
 {
     // Verifica i parametri
-    if (!device || !device->platform)
+    if (!device || !device->platform || (config & MASK_REG_IOCON_BANK))
         return MCP23017_ERR_INVALID_ARG;
 
-    // All'avvio il dispositivo è impostato su BANK = 0
-    device->bank = &bank_0;
+    // Riporta BANK a 0: con BANK a 1 questo indirizzo è IOCON, con BANK a 0 è GPINTENB
+    MCP23017_ERROR_CHECK(write_register_8(device, REG_GPINTEN + MCP23017_PORT_B, 0x00));
+
+    // Riporta i registri ai valori di accensione, iniziando dai pin in input
+    for (uint8_t port = MCP23017_PORT_A; port <= MCP23017_PORT_B; port++)
+    {
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_IODIR + port, 0xFF));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_OLAT + port, 0x00));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_GPINTEN + port, 0x00));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_INTCON + port, 0x00));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_DEFVAL + port, 0x00));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_IPOL + port, 0x00));
+        MCP23017_ERROR_CHECK(write_register_8(device, REG_GPPU + port, 0x00));
+
+        device->int_rising[port]  = 0x00;
+        device->int_falling[port] = 0x00;
+    }
 
     // Applica la configurazione al dispositivo
-    MCP23017_ERROR_CHECK(mcp23017_set_config(device, 0xFF, config));
+    MCP23017_ERROR_CHECK(write_register_8(device, REG_IOCON, config));
 
     return MCP23017_ERR_OK;
 }
@@ -193,15 +165,12 @@ mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config)
 mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value)
 {
     // Verifica i parametri
-    if (!device || !device->bank || !value)
+    if (!device || !value)
         return MCP23017_ERR_INVALID_ARG;
-
-    // Questo registro è agnostico rispetto alla porta selezionata.
-    const uint8_t reg_iocon = device->bank->reg_iocon_a;
 
     // Legge lo stato del registro IOCON
     uint8_t reg_val = 0;
-    MCP23017_ERROR_CHECK(read_register_8(device, reg_iocon, &reg_val));
+    MCP23017_ERROR_CHECK(read_register_8(device, REG_IOCON, &reg_val));
 
     *value = reg_val;
 
@@ -211,26 +180,11 @@ mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value)
 mcp23017_err_t mcp23017_set_config(mcp23017_t *device, const uint8_t bitmask, const uint8_t value)
 {
     // Verifica i parametri
-    if (!device || !device->bank)
+    if (!device || (bitmask & value & MASK_REG_IOCON_BANK))
         return MCP23017_ERR_INVALID_ARG;
 
-    // Questo registro è agnostico rispetto alla porta selezionata.
-    const uint8_t reg_iocon = device->bank->reg_iocon_a;
-
-    // Legge lo stato del registro IOCON
-    uint8_t reg_val = 0;
-    MCP23017_ERROR_CHECK(read_register_8(device, reg_iocon, &reg_val));
-
-    reg_val = (reg_val & ~bitmask) | (value & bitmask);
-
-    // Prima scrittura con l'indirizzo attuale (prima del cambio di BANK)
-    MCP23017_ERROR_CHECK(write_register_8(device, reg_iocon, reg_val));
-
-    // Seconda scrittura con l'indirizzo aggiornato (dopo il cambio di BANK nel chip)
-    MCP23017_ERROR_CHECK(write_register_8(device, device->bank->reg_iocon_a, reg_val));
-
-    // Imposta la mappa dei registri in base al valore di BANK
-    device->bank = (reg_val & MASK_REG_IOCON_BANK) ? &bank_1 : &bank_0;
+    // Aggiorna lo stato del registro IOCON
+    MCP23017_ERROR_CHECK(rmw_register_8(device, REG_IOCON, bitmask, value));
 
     return MCP23017_ERR_OK;
 }
@@ -244,7 +198,7 @@ mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gpio = select_reg(device->bank->reg_gpio_a, device->bank->reg_gpio_b, port);
+    const uint8_t reg_gpio = REG_GPIO + port;
 
     // Legge lo stato del registro GPIO
     uint8_t reg_val = 0;
@@ -266,10 +220,10 @@ mcp23017_err_t mcp23017_set_gpio(
     MCP23017_INPUT_CHECK(device, port);
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gpio = select_reg(device->bank->reg_gpio_a, device->bank->reg_gpio_b, port);
+    const uint8_t reg_olat = REG_OLAT + port;
 
-    // Aggiorna lo stato del registro GPIO
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpio, gpio, value));
+    // Aggiorna lo stato del registro OLAT
+    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_olat, gpio, value));
 
     return MCP23017_ERR_OK;
 }
@@ -283,8 +237,7 @@ mcp23017_err_t mcp23017_get_direction(mcp23017_t *device, const uint8_t port, ui
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_iodir =
-        select_reg(device->bank->reg_iodir_a, device->bank->reg_iodir_b, port);
+    const uint8_t reg_iodir = REG_IODIR + port;
 
     // Legge lo stato del registro IODIR
     uint8_t reg_val = 0;
@@ -306,8 +259,7 @@ mcp23017_err_t mcp23017_set_direction(
     MCP23017_INPUT_CHECK(device, port);
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_iodir =
-        select_reg(device->bank->reg_iodir_a, device->bank->reg_iodir_b, port);
+    const uint8_t reg_iodir = REG_IODIR + port;
 
     // Aggiorna lo stato del registro IODIR
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_iodir, gpio, value));
@@ -324,7 +276,7 @@ mcp23017_err_t mcp23017_get_polarity(mcp23017_t *device, const uint8_t port, uin
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_ipol = select_reg(device->bank->reg_ipol_a, device->bank->reg_ipol_b, port);
+    const uint8_t reg_ipol = REG_IPOL + port;
 
     // Legge lo stato del registro IPOL
     uint8_t reg_val = 0;
@@ -346,7 +298,7 @@ mcp23017_err_t mcp23017_set_polarity(
     MCP23017_INPUT_CHECK(device, port);
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_ipol = select_reg(device->bank->reg_ipol_a, device->bank->reg_ipol_b, port);
+    const uint8_t reg_ipol = REG_IPOL + port;
 
     // Aggiorna lo stato del registro IPOL
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_ipol, gpio, value));
@@ -363,7 +315,7 @@ mcp23017_err_t mcp23017_get_pullup(mcp23017_t *device, const uint8_t port, uint8
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gppu = select_reg(device->bank->reg_gppu_a, device->bank->reg_gppu_b, port);
+    const uint8_t reg_gppu = REG_GPPU + port;
 
     // Legge lo stato del registro GPPU
     uint8_t reg_val = 0;
@@ -385,7 +337,7 @@ mcp23017_err_t mcp23017_set_pullup(
     MCP23017_INPUT_CHECK(device, port);
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gppu = select_reg(device->bank->reg_gppu_a, device->bank->reg_gppu_b, port);
+    const uint8_t reg_gppu = REG_GPPU + port;
 
     // Aggiorna lo stato del registro GPPU
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gppu, gpio, value));
@@ -401,14 +353,12 @@ mcp23017_err_t mcp23017_attach_int(
 )
 {
     // Verifica i parametri
-    if (!device || !device->bank || port > 1 || mode > 2)
+    if (!device || port > 1 || mode > 2)
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gpinten =
-        select_reg(device->bank->reg_gpinten_a, device->bank->reg_gpinten_b, port);
-    const uint8_t reg_intcon =
-        select_reg(device->bank->reg_intcon_a, device->bank->reg_intcon_b, port);
+    const uint8_t reg_gpinten = REG_GPINTEN + port;
+    const uint8_t reg_intcon  = REG_INTCON + port;
 
     // Disabilita la comparazione dei bit con DEFVAL impostando a zero INTCON
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_intcon, gpio, 0x00));
@@ -436,12 +386,9 @@ mcp23017_err_t mcp23017_detach_int(mcp23017_t *device, const uint8_t port, const
     MCP23017_INPUT_CHECK(device, port);
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_gpinten =
-        select_reg(device->bank->reg_gpinten_a, device->bank->reg_gpinten_b, port);
-    const uint8_t reg_intcon =
-        select_reg(device->bank->reg_intcon_a, device->bank->reg_intcon_b, port);
-    const uint8_t reg_defval =
-        select_reg(device->bank->reg_defval_a, device->bank->reg_defval_b, port);
+    const uint8_t reg_gpinten = REG_GPINTEN + port;
+    const uint8_t reg_intcon  = REG_INTCON + port;
+    const uint8_t reg_defval  = REG_DEFVAL + port;
 
     // Disabilita gli interrupt sui pin
     MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpinten, gpio, 0x00));
@@ -464,8 +411,7 @@ mcp23017_err_t mcp23017_get_int_state(mcp23017_t *device, const uint8_t port, ui
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_intcap =
-        select_reg(device->bank->reg_intcap_a, device->bank->reg_intcap_b, port);
+    const uint8_t reg_intcap = REG_INTCAP + port;
 
     // Legge lo stato del registro INTCAP
     uint8_t reg_val = 0;
@@ -485,7 +431,7 @@ mcp23017_err_t mcp23017_get_int_source(mcp23017_t *device, const uint8_t port, u
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
-    const uint8_t reg_intf = select_reg(device->bank->reg_intf_a, device->bank->reg_intf_b, port);
+    const uint8_t reg_intf = REG_INTF + port;
 
     // Legge lo stato del registro INTF
     uint8_t reg_val = 0;
