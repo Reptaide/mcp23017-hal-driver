@@ -42,7 +42,7 @@ static void IRAM_ATTR gpio_isr_handler(void *arg)
  * @retval MCP23017_ERR_OK          Successo.
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
  * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
- * @retval MCP23017_ERR_TIMEOUT     Timeout raggiunto.
+ * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
 static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t *data)
 {
@@ -84,7 +84,7 @@ static mcp23017_err_t i2c_read_register(void *handle, const uint8_t reg, uint8_t
  * @retval MCP23017_ERR_OK          Successo.
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
  * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
- * @retval MCP23017_ERR_TIMEOUT     Timeout raggiunto.
+ * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
 static mcp23017_err_t i2c_write_register(void *handle, const uint8_t reg, const uint8_t data)
 {

@@ -24,10 +24,10 @@ extern "C" {
      * @brief Definisce i possibili errori restituiti dalle funzioni.
      */
     typedef enum {
-        MCP23017_ERR_OK = 0,
-        MCP23017_ERR_INVALID_ARG,
-        MCP23017_ERR_FAIL,
-        MCP23017_ERR_TIMEOUT,
+        MCP23017_ERR_OK = 0,      // Successo
+        MCP23017_ERR_INVALID_ARG, // Parametri non validi
+        MCP23017_ERR_FAIL,        // Errore di comunicazione
+        MCP23017_ERR_TIMEOUT,     // Tempo massimo scaduto
     } mcp23017_err_t;
 
     /**
@@ -135,6 +135,8 @@ extern "C" {
      * @param[in] config                Valore per la configurazione del dispositivo.
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config);
 
@@ -145,6 +147,8 @@ extern "C" {
      * @param[out] value                Bitmask dei bit della configurazione.
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value);
 
@@ -156,6 +160,8 @@ extern "C" {
      * @param[in] value                 Bitmask dello stato logico dei bit della configurazione.
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_set_config(
         mcp23017_t *device,
@@ -171,6 +177,8 @@ extern "C" {
      * @param[out] value                Bitmask dello stato logico dei pin (0: basso, 1: alto).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -184,6 +192,8 @@ extern "C" {
      * @param[in] value                 Bitmask dello stato logico dei pin (0: basso, 1: alto).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_set_gpio(
         mcp23017_t *device,
@@ -200,6 +210,8 @@ extern "C" {
      * @param[out] value                Bitmask della direzione dei pin (0: output, 1: input).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_direction(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -212,6 +224,8 @@ extern "C" {
      * @param[in] value                 Bitmask della direzione dei pin (0: output, 1: input).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_set_direction(
         mcp23017_t *device,
@@ -229,6 +243,8 @@ extern "C" {
      * logica del pin, 1: valore inverso alla logica del pin).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_polarity(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -241,6 +257,8 @@ extern "C" {
      * @param[in] value                 Bitmask della polarità dei pin (0: output, 1: input).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_set_polarity(
         mcp23017_t *device,
@@ -257,6 +275,8 @@ extern "C" {
      * @param[out] value                Bitmask dei pull-up dei pin (0: abilitato, 1: altrimenti).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_pullup(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -269,6 +289,8 @@ extern "C" {
      * @param[in] value                 Bitmask dei pull-up dei pin (0: abilitato, 1: altrimenti).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_set_pullup(
         mcp23017_t *device,
@@ -287,6 +309,8 @@ extern "C" {
      * fronti, 1: fronte di discesa, 2: fronte di salita).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_attach_int(
         mcp23017_t *device,
@@ -303,6 +327,8 @@ extern "C" {
      * @param[in] gpio                  Bitmask dei pin (0: ignorato, 1: altrimenti).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_detach_int(mcp23017_t *device, const uint8_t port, const uint8_t gpio);
 
@@ -315,6 +341,8 @@ extern "C" {
      * @param[out] value                Bitmask dello stato logico dei pin (0: basso, 1: alto).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_int_state(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -327,6 +355,8 @@ extern "C" {
      * @param[out] value                Bitmask dei pin (0: no interrupt, 1: altrimenti).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_int_source(mcp23017_t *device, const uint8_t port, uint8_t *value);
 
@@ -340,6 +370,8 @@ extern "C" {
      * @param[out] state                Bitmask dello stato logico dei pin (0: basso, 1: alto).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
+     * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
+     * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
      */
     mcp23017_err_t mcp23017_get_int_event(
         mcp23017_t *device,
