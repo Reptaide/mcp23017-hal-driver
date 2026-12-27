@@ -7,59 +7,34 @@
  * See LICENSE in the root of this repository for the full license text.
  */
 
-#include "driver/gpio.h"
 #include "driver/i2c_master.h"
-#include "esp_err.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/projdefs.h"
 #include "freertos/task.h"
 #include "mcp23017_core.h"
 #include "mcp23017_platform.h"
 
-#define I2C_ADDRESS      0x27      // Indirizzo di default
-#define I2C_PORT         I2C_NUM_0 // Numero porta I2C
-#define I2C_PIN_SCL      10        // SCL
-#define I2C_PIN_SDA      11        // SDA
-#define I2C_SCL_SPEED_HZ 100000    // Velocità del bus I2C, range [100, 400] kHz
-#define I2C_TIMEOUT      200       // Timeout I2C in ms
+#define I2C_BUS          I2C_NUM_0  // Periferica I2C
+#define I2C_PIN_SDA      GPIO_NUM_0 // SDA
+#define I2C_PIN_SCL      GPIO_NUM_1 // SCL
+#define I2C_SCL_SPEED_HZ 100000     // Velocità del bus I2C, range [100, 400] kHz
+#define I2C_TIMEOUT_MS   200        // Tempo massimo di una transazione I2C
+#define I2C_ADDRESS      0x27       // Indirizzo con A0, A1 e A2 a livello alto
+#define BUTTON_A_PIN     0x01       // Pulsante sul pin PA0 (bit 0 della porta A)
+#define BUTTON_B_PIN     0x40       // Pulsante sul pin PB6 (bit 6 della porta B)
 
-// Definisce il tag per il debugging
 static const char *TAG = "main";
-
-/**
- * @brief Funzione di supporto per visualizzare lo stato dei bit.
- *
- * @param[in] name  Nome per identificare il registro nella console.
- * @param[in] value Valore del registro da visualizzare.
- */
-static void print_reg_8(const char *name, const uint8_t value)
-{
-    ESP_LOGI(
-        TAG,
-        "%s (D[7:0]): %u %u %u %u %u %u %u %u",
-        name,
-        (value >> 7) & 0x01,
-        (value >> 6) & 0x01,
-        (value >> 5) & 0x01,
-        (value >> 4) & 0x01,
-        (value >> 3) & 0x01,
-        (value >> 2) & 0x01,
-        (value >> 1) & 0x01,
-        (value >> 0) & 0x01
-    );
-}
 
 /**
  * @brief Inizializza e configura il bus I2C.
  *
- * @param[in] i2c_bus_handle Handle del bus I2C.
+ * @param[out] i2c_bus Handle del bus I2C.
  */
-void i2c_bus_init(i2c_master_bus_handle_t *i2c_bus_handle)
+static void i2c_bus_init(i2c_master_bus_handle_t *i2c_bus)
 {
     // Configura il bus I2C
-    i2c_master_bus_config_t i2c_bus_config = {
-        .i2c_port                     = I2C_PORT,
+    const i2c_master_bus_config_t i2c_bus_config = {
+        .i2c_port                     = I2C_BUS,
         .sda_io_num                   = I2C_PIN_SDA,
         .scl_io_num                   = I2C_PIN_SCL,
         .clk_source                   = I2C_CLK_SRC_DEFAULT,
@@ -68,66 +43,95 @@ void i2c_bus_init(i2c_master_bus_handle_t *i2c_bus_handle)
     };
 
     // Inizializza il bus I2C
-    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_config, i2c_bus_handle));
+    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_config, i2c_bus));
 
-    ESP_LOGI(TAG, "I2C bus initialized successfully");
+    ESP_LOGI(TAG, "I2C bus ready");
 }
 
 void app_main(void)
 {
-    // Handler del bus I2C
-    i2c_master_bus_handle_t i2c_bus_handle = NULL;
-
     // Inizializza il bus I2C
-    i2c_bus_init(&i2c_bus_handle);
+    i2c_master_bus_handle_t i2c_bus = NULL;
+    i2c_bus_init(&i2c_bus);
 
     // Definisce il dispositivo e la sua descrizione hardware
     mcp23017_t device  = {0};
     mcp23017_hal_t hal = {0};
 
-    // Inizializza il platform per comunicare con l'hardware
-    mcp23017_init_hal(&device, &hal, i2c_bus_handle, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT);
+    // Inizializza l'interfaccia hardware
+    mcp23017_err_t err =
+        mcp23017_init_hal(&device, &hal, i2c_bus, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT_MS);
+    ESP_LOGI(TAG, "Init HAL: %d (expected: 0)", err);
 
-    // Inizializza il core del dispositivo con la configurazione specificata
-    mcp23017_init_core(&device, 0b00000000);
+    // Inizializza il core con la configurazione predefinita
+    err = mcp23017_init_core(&device, 0x00);
+    ESP_LOGI(TAG, "Init core: %d (expected: 0)", err);
 
-    // ===============================================
-    // Configura i pin A0 e A1 come pulsanti (porta A)
-    // ===============================================
-
-    // Abilita i pull-up dei pin
-    mcp23017_set_pullup(&device, MCP23017_PORT_A, 0b11111111, 0b11111111);
-
-    // Imposta i pin come input
-    mcp23017_set_direction(&device, MCP23017_PORT_A, 0b00000011, 0b00000011);
-
-    // ==============================
-    // Esegue il polling dei pulsanti
-    // ==============================
-
-    uint8_t gpio = 0x00;
-
-    for (;;)
+    // Ferma l'esempio se il dispositivo non risponde
+    if (err != MCP23017_ERR_OK)
     {
-        // Ottiene lo stato logico dei pin della porta A
-        mcp23017_get_gpio(&device, MCP23017_PORT_A, &gpio);
-        print_reg_8("PORT A > PIN STATE", gpio);
-
-        // Termina se entrambi i pin A0 e A1, sono premuti (active-low)
-        if ((gpio & 0x03) == 0x00)
-            break;
-
-        // Ritardo di 100 ms per la lettura in console
-        vTaskDelay(pdMS_TO_TICKS(100));
+        ESP_LOGE(TAG, "Device not found: check power and wiring, then reset");
+        return;
     }
 
-    ESP_LOGI(TAG, "BOTH BUTTONS PRESSED");
+    // Configura i pin dei pulsanti come input con il pull-up interno
+    err = mcp23017_set_direction(&device, MCP23017_PORT_A, BUTTON_A_PIN, BUTTON_A_PIN);
+    ESP_LOGI(TAG, "Set direction A: %d (expected: 0)", err);
+
+    err = mcp23017_set_direction(&device, MCP23017_PORT_B, BUTTON_B_PIN, BUTTON_B_PIN);
+    ESP_LOGI(TAG, "Set direction B: %d (expected: 0)", err);
+
+    err = mcp23017_set_pullup(&device, MCP23017_PORT_A, BUTTON_A_PIN, BUTTON_A_PIN);
+    ESP_LOGI(TAG, "Set pull-up A: %d (expected: 0)", err);
+
+    err = mcp23017_set_pullup(&device, MCP23017_PORT_B, BUTTON_B_PIN, BUTTON_B_PIN);
+    ESP_LOGI(TAG, "Set pull-up B: %d (expected: 0)", err);
+
+    ESP_LOGI(TAG, "Press both buttons together to stop");
+
+    // Un pulsante premuto porta il pin a livello basso
+    bool last_a = false;
+    bool last_b = false;
+
+    // Esegue il polling finché i due pulsanti non sono premuti insieme
+    while (!last_a || !last_b)
+    {
+        // Ritardo di 20 ms tra le letture, per ignorare i rimbalzi dei pulsanti
+        vTaskDelay(pdMS_TO_TICKS(20));
+
+        // Ottiene in burst lo stato dei pin delle due porte
+        uint16_t gpio = 0U;
+        err           = mcp23017_get_gpio_all(&device, &gpio);
+
+        // In caso di errore riprova al giro successivo
+        if (err != MCP23017_ERR_OK)
+        {
+            ESP_LOGE(TAG, "Read pins failed: %d", err);
+            continue;
+        }
+
+        // Porta A: bit [0-7], porta B: bit [8-15]
+        const bool pressed_a = !(gpio & BUTTON_A_PIN);
+        const bool pressed_b = !((gpio >> 8) & BUTTON_B_PIN);
+
+        // Mostra solo i cambiamenti
+        if (pressed_a != last_a)
+            ESP_LOGI(TAG, "Button A %s", pressed_a ? "pressed" : "released");
+
+        if (pressed_b != last_b)
+            ESP_LOGI(TAG, "Button B %s", pressed_b ? "pressed" : "released");
+
+        last_a = pressed_a;
+        last_b = pressed_b;
+    }
+
+    ESP_LOGI(TAG, "Both buttons pressed");
 
     // Rimuove il dispositivo MCP23017 dal bus I2C
     ESP_ERROR_CHECK(i2c_master_bus_rm_device(hal.i2c_device));
-    ESP_LOGI(TAG, "MCP23017 device removed successfully");
+    ESP_LOGI(TAG, "Device removed");
 
     // Libera il bus I2C
-    ESP_ERROR_CHECK(i2c_del_master_bus(i2c_bus_handle));
-    ESP_LOGI(TAG, "I2C bus successfully freed");
+    ESP_ERROR_CHECK(i2c_del_master_bus(i2c_bus));
+    ESP_LOGI(TAG, "I2C bus freed");
 }
