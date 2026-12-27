@@ -81,11 +81,12 @@ void app_main(void)
     // Inizializza il bus I2C
     i2c_bus_init(&i2c_bus_handle);
 
-    // Definisce e inizializza a zero il dispositivo
-    mcp23017_t device = {0};
+    // Definisce il dispositivo e la sua descrizione hardware
+    mcp23017_t device  = {0};
+    mcp23017_hal_t hal = {0};
 
     // Inizializza il platform per comunicare con l'hardware
-    mcp23017_init_hal(&device, i2c_bus_handle, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT);
+    mcp23017_init_hal(&device, &hal, i2c_bus_handle, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT);
 
     // Inizializza il core del dispositivo con la configurazione specificata
     mcp23017_init_core(&device, 0b00000000);
@@ -123,7 +124,7 @@ void app_main(void)
     ESP_LOGI(TAG, "BOTH BUTTONS PRESSED");
 
     // Rimuove il dispositivo MCP23017 dal bus I2C
-    ESP_ERROR_CHECK(i2c_master_bus_rm_device(device.i2c_device_handle));
+    ESP_ERROR_CHECK(i2c_master_bus_rm_device(hal.i2c_device));
     ESP_LOGI(TAG, "MCP23017 device removed successfully");
 
     // Libera il bus I2C

@@ -13,12 +13,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define MCP23017_I2C_MAX_SCL_SPEED 400000U // Velocità massima del bus I2C in Hz
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
     typedef struct mcp23017_t mcp23017_t;
-    typedef struct mcp23017_isr_event_t mcp23017_isr_event_t;
 
     /**
      * @brief Definisce i possibili errori restituiti dalle funzioni.
@@ -48,26 +49,33 @@ extern "C" {
     } mcp23017_int_mode_t;
 
     /**
-     * @brief Il seguente codice definisce un modello (template) di firma per le seguenti funzioni.
-     * L'implementazione di queste funzioni spetta allo sviluppatore in base al tipo di platform.
+     * @brief Definisce le firme delle funzioni che ogni platform deve implementare.
      */
     typedef mcp23017_err_t (*mcp23017_read_register_t)(
-        void *handle,
+        void *context,
         const uint8_t reg,
         const size_t length,
         uint8_t *data
     );
+
     typedef mcp23017_err_t (*mcp23017_write_register_t)(
-        void *handle,
+        void *context,
         const uint8_t reg,
         const size_t length,
         const uint8_t *data
     );
-    typedef void (*mcp23017_isr_callback_t)(mcp23017_isr_event_t *event);
 
     /**
-     * @brief Contiene la definizione delle funzioni per comunicare con l'hardware. La
-     * loro implementazione è a carico dello sviluppatore in base all'hardware selezionato.
+     * @brief Definisce la firma della funzione chiamata all'arrivo di un interrupt.
+     */
+    typedef void (*mcp23017_isr_handler_t)(
+        mcp23017_t *device,
+        const mcp23017_port_t port,
+        void *context
+    );
+
+    /**
+     * @brief Definisce le funzioni della platform usate dal core per comunicare con l'hardware.
      */
     typedef struct {
         mcp23017_read_register_t i2c_read;
@@ -75,29 +83,16 @@ extern "C" {
     } mcp23017_platform_t;
 
     /**
-     * @brief Contiene la struttura dell'evento di interrupt, composto da:
-     * - Un riferimento al dispositivo;
-     * - Il numero di porta che ha generato l'interupt.
-     */
-    struct mcp23017_isr_event_t {
-        mcp23017_t *device;
-        mcp23017_port_t port;
-    };
-
-    /**
-     * @brief Contiene la struttura del dispositivo.
+     * @brief Definisce la struttura del dispositivo. Il core non conosce l'hardware: ogni platform
+     * lo definisce nella propria struttura, a cui punta context.
      */
     struct mcp23017_t {
-        void *i2c_bus_handle;                 // Handler del bus I2C
-        void *i2c_device_handle;              // Handler dispositivo I2C
-        uint8_t i2c_address;                  // Indirizzo I2C del dispositivo
-        int32_t i2c_timeout;                  // Timeout I2C del dispositivo
-        int8_t int_pin[2];                    // Pin di interrupt per le porte A/B
-        uint8_t int_rising[2];                // Pin che segnalano la salita per le porte A/B
-        uint8_t int_falling[2];               // Pin che segnalano la discesa per le porte A/B
-        mcp23017_isr_event_t isr_event[2];    // Lista degli eventi di interrupt per ogni porta
-        mcp23017_isr_callback_t isr_callback; // Funzione chiamata all'arrivo di un interrupt
-        const mcp23017_platform_t *platform;  // Puntatore alla struttura platform
+        void *context;                       // Puntatore ai dati della platform
+        const mcp23017_platform_t *platform; // Puntatore alla struttura platform
+        uint8_t int_rising[2];               // Pin che segnalano la salita per le porte A/B
+        uint8_t int_falling[2];              // Pin che segnalano la discesa per le porte A/B
+        mcp23017_isr_handler_t isr_handler;  // Funzione chiamata all'arrivo di un interrupt
+        void *isr_context;                   // Contesto passato a isr_handler
     };
 
     /**
@@ -408,16 +403,18 @@ extern "C" {
     );
 
     /**
-     * @brief Registra la callback chiamata al verificarsi di un interrupt hardware.
+     * @brief Registra la funzione chiamata all'arrivo di un interrupt.
      *
      * @param[in] device                Dispositivo MCP23017.
-     * @param[in] callback              Funzione invocata dalla ISR.
+     * @param[in] handler               Funzione chiamata dalla ISR.
+     * @param[in] context               Contesto passato alla funzione. NULL se inutilizzato.
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      */
-    mcp23017_err_t mcp23017_register_isr_callback(
+    mcp23017_err_t mcp23017_set_isr_handler(
         mcp23017_t *device,
-        mcp23017_isr_callback_t callback
+        mcp23017_isr_handler_t handler,
+        void *context
     );
 
 #ifdef __cplusplus

@@ -123,14 +123,17 @@ static void mcp23017_task(void *arg)
 }
 
 /**
- * @brief Callback invocata dalla ISR del MCP23017 per notificare il task di un nuovo evento.
+ * @brief Funzione chiamata dalla ISR per notificare il task di un nuovo evento.
  *
- * @param[in] event Evento che ha generato l'interrupt.
+ * @param[in] device  Dispositivo che ha generato l'interrupt.
+ * @param[in] port    Porta che ha generato l'interrupt.
+ * @param[in] context Contesto passato alla funzione (inutilizzato).
  */
-static void IRAM_ATTR mcp23017_isr_callback(mcp23017_isr_event_t *event)
+static void IRAM_ATTR
+mcp23017_isr_handler(mcp23017_t *device, const mcp23017_port_t port, void *context)
 {
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xQueueSendFromISR(mcp23017_event_queue, &event->port, &xHigherPriorityTaskWoken);
+    xQueueSendFromISR(mcp23017_event_queue, &port, &xHigherPriorityTaskWoken);
     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
@@ -142,11 +145,12 @@ void app_main(void)
     // Inizializza il bus I2C
     i2c_bus_init(&i2c_bus_handle);
 
-    // Definisce e inizializza a zero il dispositivo
-    mcp23017_t device = {0};
+    // Definisce il dispositivo e la sua descrizione hardware
+    mcp23017_t device  = {0};
+    mcp23017_hal_t hal = {0};
 
     // Inizializza il platform per comunicare con l'hardware
-    mcp23017_init_hal(&device, i2c_bus_handle, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT);
+    mcp23017_init_hal(&device, &hal, i2c_bus_handle, I2C_ADDRESS, I2C_SCL_SPEED_HZ, I2C_TIMEOUT);
 
     // Config 0b01000000, un solo pin di interrupt per entrambe le porte (mirror = 1)
     // Config 0b00000000, due pin di interrupt ognuno per una porta (mirror = 0)
@@ -165,8 +169,8 @@ void app_main(void)
     // Crea il task per gestire l'evento del sensore
     xTaskCreate(mcp23017_task, "mcp23017_task", 4096, &device, 5, &mcp23017_task_handle);
 
-    // Registra la callback dell'interrupt (chiamare prima di mcp23017_hal_setup_int)
-    mcp23017_register_isr_callback(&device, mcp23017_isr_callback);
+    // Registra la funzione chiamata dalla ISR (prima di mcp23017_hal_setup_int)
+    mcp23017_set_isr_handler(&device, mcp23017_isr_handler, NULL);
 
     // Configura i pin di interrupt per entrambe le porte
     mcp23017_hal_setup_int(&device, INT_A_PIN, INT_B_PIN);

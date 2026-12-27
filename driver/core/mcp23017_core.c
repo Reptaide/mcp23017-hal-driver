@@ -65,7 +65,7 @@ static mcp23017_err_t read_register_8(mcp23017_t *device, const uint8_t reg, uin
     if (!device || !data)
         return MCP23017_ERR_INVALID_ARG;
 
-    MCP23017_ERROR_CHECK(device->platform->i2c_read(device, reg, 1U, data));
+    MCP23017_ERROR_CHECK(device->platform->i2c_read(device->context, reg, 1U, data));
 
     return MCP23017_ERR_OK;
 }
@@ -87,7 +87,7 @@ static mcp23017_err_t write_register_8(mcp23017_t *device, const uint8_t reg, co
     if (!device)
         return MCP23017_ERR_INVALID_ARG;
 
-    MCP23017_ERROR_CHECK(device->platform->i2c_write(device, reg, 1U, &data));
+    MCP23017_ERROR_CHECK(device->platform->i2c_write(device->context, reg, 1U, &data));
 
     return MCP23017_ERR_OK;
 }
@@ -150,7 +150,7 @@ static mcp23017_err_t read_register_16(mcp23017_t *device, const uint8_t reg, ui
         return MCP23017_ERR_INVALID_ARG;
 
     uint8_t buffer[2] = {0U};
-    MCP23017_ERROR_CHECK(device->platform->i2c_read(device, reg, 2U, buffer));
+    MCP23017_ERROR_CHECK(device->platform->i2c_read(device->context, reg, 2U, buffer));
 
     *data = (uint16_t)(buffer[0] | (buffer[1] << 8));
 
@@ -175,7 +175,7 @@ static mcp23017_err_t write_register_16(mcp23017_t *device, const uint8_t reg, c
         return MCP23017_ERR_INVALID_ARG;
 
     const uint8_t buffer[2] = {(uint8_t)data, (uint8_t)(data >> 8)};
-    MCP23017_ERROR_CHECK(device->platform->i2c_write(device, reg, 2U, buffer));
+    MCP23017_ERROR_CHECK(device->platform->i2c_write(device->context, reg, 2U, buffer));
 
     return MCP23017_ERR_OK;
 }
@@ -206,7 +206,7 @@ static uint8_t filter_int_source(
 mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config)
 {
     // Verifica i parametri
-    if (!device || !device->platform || (config & MASK_REG_IOCON_BANK))
+    if (!device || !device->context || !device->platform || (config & MASK_REG_IOCON_BANK))
         return MCP23017_ERR_INVALID_ARG;
 
     // Riporta BANK a 0: con BANK a 1 questo indirizzo è IOCON, con BANK a 0 è GPINTENB
@@ -620,13 +620,18 @@ mcp23017_err_t mcp23017_get_int_event_all(mcp23017_t *device, uint16_t *source, 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_register_isr_callback(mcp23017_t *device, mcp23017_isr_callback_t callback)
+mcp23017_err_t mcp23017_set_isr_handler(
+    mcp23017_t *device,
+    mcp23017_isr_handler_t handler,
+    void *context
+)
 {
     // Verifica i parametri
-    if (!device || !callback)
+    if (!device || !handler)
         return MCP23017_ERR_INVALID_ARG;
 
-    device->isr_callback = callback;
+    device->isr_handler = handler;
+    device->isr_context = context;
 
     return MCP23017_ERR_OK;
 }

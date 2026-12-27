@@ -9,120 +9,104 @@
 
 #include "mcp23017_platform.h"
 
-#include "driver/gpio.h"
-#include "driver/i2c_master.h"
 #include "esp_attr.h"
-#include <stdint.h>
+#include "hal/gpio_ll.h"
+
 #include <string.h>
 
 /**
- * @brief Questa è la funzione che viene chiamata dopo un evento di interrupt.
+ * @brief Funzione chiamata dopo un evento di interrupt.
  *
- * @param[in] arg Puntatore generico contenente varie informazioni.
+ * @param[in] arg Dati della porta che ha generato l'interrupt.
  */
 static void IRAM_ATTR gpio_isr_handler(void *arg)
 {
-    mcp23017_isr_event_t *event = (mcp23017_isr_event_t *)arg;
+    const mcp23017_isr_arg_t *isr_arg = (const mcp23017_isr_arg_t *)arg;
 
-    if (!event || !event->device->isr_callback)
-        return;
+    mcp23017_t *device        = isr_arg->device;
+    const mcp23017_hal_t *hal = (const mcp23017_hal_t *)device->context;
 
-    // Essendo l'interrupt a livello, si disabilita l'interrupt sul pin
-    mcp23017_hal_set_int(event->device, (uint8_t)event->port, 0);
+    // L'interrupt è a livello: va disabilitato finché gli eventi non vengono letti.
+    // gpio_intr_disable è in flash, che durante una ISR può non essere accessibile
+    gpio_ll_intr_disable(&GPIO, hal->int_pin[isr_arg->port]);
 
-    event->device->isr_callback(event);
+    device->isr_handler(device, isr_arg->port, device->isr_context);
 }
 
 /**
- * @brief Implementa la logica per leggere il buffer I2C tramite ESP32.
+ * @brief Legge uno o più registri consecutivi tramite il bus I2C dell'ESP32.
  *
- * @param[in]  handle               Dispositivo MCP23017.
- * @param[in]  reg                  Indirizzo del registro.
- * @param[in]  length               Dimensione del buffer.
- * @param[out] data                 Buffer dei dati da ricevere.
+ * @param[in]  context              Descrizione hardware del dispositivo.
+ * @param[in]  reg                  Indirizzo del primo registro.
+ * @param[in]  length               Numero di registri da leggere.
+ * @param[out] data                 Dati letti.
  * @retval MCP23017_ERR_OK          Successo.
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
- * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
+ * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
 static mcp23017_err_t i2c_read_register(
-    void *handle,
+    void *context,
     const uint8_t reg,
     const size_t length,
     uint8_t *data
 )
 {
     // Verifica i parametri
-    if (!handle || !data || length == 0U)
+    if (!context || !data || length == 0U)
         return MCP23017_ERR_INVALID_ARG;
 
-    esp_err_t status = ESP_OK;
+    const mcp23017_hal_t *hal = (const mcp23017_hal_t *)context;
 
-    // Ottiene la struttura del dispositivo
-    mcp23017_t *device = (mcp23017_t *)handle;
-
-    // Invia il comando di scrittura e lettura nel bus I2C
-    status = i2c_master_transmit_receive(
-        (i2c_master_dev_handle_t)device->i2c_device_handle,
-        &reg,
-        1,
-        data,
-        length,
-        device->i2c_timeout
-    );
+    // Invia il registro e legge i dati nella stessa transazione
+    const esp_err_t status =
+        i2c_master_transmit_receive(hal->i2c_device, &reg, 1U, data, length, hal->i2c_timeout_ms);
 
     if (status == ESP_ERR_TIMEOUT)
         return MCP23017_ERR_TIMEOUT;
 
-    else if (status != ESP_OK)
+    if (status != ESP_OK)
         return MCP23017_ERR_FAIL;
 
     return MCP23017_ERR_OK;
 }
 
 /**
- * @brief Implementa la logica per scrivere il buffer I2C tramite ESP32.
+ * @brief Scrive 1 o 2 registri consecutivi tramite il bus I2C dell'ESP32.
  *
- * @param[in] handle                Dispositivo MCP23017.
- * @param[in] reg                   Indirizzo del registro.
- * @param[in] length                Dimensione del buffer.
- * @param[in] data                  Buffer dei dati da inviare.
+ * @param[in] context               Descrizione hardware del dispositivo.
+ * @param[in] reg                   Indirizzo del primo registro.
+ * @param[in] length                Numero di registri da scrivere [1, 2].
+ * @param[in] data                  Dati da scrivere.
  * @retval MCP23017_ERR_OK          Successo.
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
- * @retval MCP23017_ERR_FAIL        Errore durante la ricezione dei dati.
+ * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
 static mcp23017_err_t i2c_write_register(
-    void *handle,
+    void *context,
     const uint8_t reg,
     const size_t length,
     const uint8_t *data
 )
 {
     // Verifica i parametri
-    if (!handle || !data || length == 0U || length > 2U)
+    if (!context || !data || length == 0U || length > 2U)
         return MCP23017_ERR_INVALID_ARG;
 
-    esp_err_t status = ESP_OK;
-
-    // Ottiene la struttura del dispositivo
-    mcp23017_t *device = (mcp23017_t *)handle;
+    const mcp23017_hal_t *hal = (const mcp23017_hal_t *)context;
 
     // Alloca un buffer di 3 byte: 1 byte per il registro + 2 byte per le porte A e B
     uint8_t buffer[3] = {reg};
     memcpy(&buffer[1], data, length);
 
-    status = i2c_master_transmit(
-        (i2c_master_dev_handle_t)device->i2c_device_handle,
-        buffer,
-        length + 1U,
-        device->i2c_timeout
-    );
+    const esp_err_t status =
+        i2c_master_transmit(hal->i2c_device, buffer, length + 1U, hal->i2c_timeout_ms);
 
     if (status == ESP_ERR_TIMEOUT)
         return MCP23017_ERR_TIMEOUT;
 
-    else if (status != ESP_OK)
+    if (status != ESP_OK)
         return MCP23017_ERR_FAIL;
 
     return MCP23017_ERR_OK;
@@ -135,133 +119,130 @@ static const mcp23017_platform_t mcp23017_platform = {
 
 mcp23017_err_t mcp23017_init_hal(
     mcp23017_t *device,
-    i2c_master_bus_handle_t bus_handle,
+    mcp23017_hal_t *hal,
+    const i2c_master_bus_handle_t i2c_bus,
     const uint8_t i2c_address,
     const uint32_t i2c_scl_speed,
-    const int32_t i2c_timeout
+    const int i2c_timeout_ms
 )
 {
     // Verifica i parametri
-    if (!device || !bus_handle)
+    if (!device || !hal || !i2c_bus || i2c_timeout_ms <= 0)
         return MCP23017_ERR_INVALID_ARG;
 
-    if (i2c_address < 0x20 || i2c_address > 0x27)
+    if (i2c_address < 0x20U || i2c_address > 0x27U)
         return MCP23017_ERR_INVALID_ARG;
 
-    esp_err_t status = ESP_OK;
-    i2c_master_dev_handle_t device_handle;
+    if (i2c_scl_speed == 0U || i2c_scl_speed > MCP23017_I2C_MAX_SCL_SPEED)
+        return MCP23017_ERR_INVALID_ARG;
 
-    // Configura l'handle I2C del dispositivo
-    i2c_device_config_t i2c_device_config = {
+    // Configura il dispositivo I2C
+    const i2c_device_config_t i2c_device_config = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address  = i2c_address,
         .scl_speed_hz    = i2c_scl_speed,
     };
 
-    // Inizializza il dispositivo sul bus I2C
-    status = i2c_master_bus_add_device(bus_handle, &i2c_device_config, &device_handle);
+    // Aggiunge il dispositivo al bus I2C
+    i2c_master_dev_handle_t i2c_device = NULL;
 
-    if (status != ESP_OK)
+    if (i2c_master_bus_add_device(i2c_bus, &i2c_device_config, &i2c_device) != ESP_OK)
         return MCP23017_ERR_FAIL;
 
-    // Inizializza i campi restanti del dispositivo
-    device->i2c_bus_handle    = (void *)bus_handle;
-    device->i2c_device_handle = (void *)device_handle;
-    device->i2c_address       = i2c_address;
-    device->i2c_timeout       = i2c_timeout;
-    device->int_pin[0]        = GPIO_NUM_NC;
-    device->int_pin[1]        = GPIO_NUM_NC;
-    device->isr_callback      = NULL;
-    device->platform          = &mcp23017_platform;
+    // Imposta i campi della descrizione hardware
+    hal->i2c_device     = i2c_device;
+    hal->i2c_timeout_ms = i2c_timeout_ms;
+
+    // Collega la descrizione hardware e le funzioni della platform al dispositivo
+    device->context  = hal;
+    device->platform = &mcp23017_platform;
+
+    // Inizializza i campi restanti
+    for (uint8_t port = MCP23017_PORT_A; port <= MCP23017_PORT_B; port++)
+    {
+        hal->int_pin[port]        = GPIO_NUM_NC;
+        hal->isr_arg[port].device = device;
+        hal->isr_arg[port].port   = (mcp23017_port_t)port;
+    }
+
+    device->isr_handler = NULL;
+    device->isr_context = NULL;
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_hal_setup_int(mcp23017_t *device, int8_t int_pin_a, int8_t int_pin_b)
+mcp23017_err_t mcp23017_hal_setup_int(
+    mcp23017_t *device,
+    const gpio_num_t int_pin_a,
+    const gpio_num_t int_pin_b
+)
 {
     // Verifica i parametri
-    if (!device || int_pin_a > GPIO_NUM_MAX || int_pin_b > GPIO_NUM_MAX)
+    if (!device || !device->context || !device->isr_handler || int_pin_a == int_pin_b)
         return MCP23017_ERR_INVALID_ARG;
 
-    esp_err_t status = ESP_OK;
+    const gpio_num_t int_pins[2] = {int_pin_a, int_pin_b};
 
-    if (int_pin_a > GPIO_NUM_NC)
+    for (uint8_t port = MCP23017_PORT_A; port <= MCP23017_PORT_B; port++)
     {
-        // Configurazione del pin INTA
-        gpio_config_t int_pin_config_a = {
-            .intr_type    = GPIO_INTR_LOW_LEVEL,   // Imposta l'interrupt a livello
+        if (int_pins[port] == GPIO_NUM_NC)
+            continue;
+
+        if (int_pins[port] >= GPIO_NUM_MAX || !GPIO_IS_VALID_GPIO(int_pins[port]))
+            return MCP23017_ERR_INVALID_ARG;
+    }
+
+    mcp23017_hal_t *hal = (mcp23017_hal_t *)device->context;
+
+    for (uint8_t port = MCP23017_PORT_A; port <= MCP23017_PORT_B; port++)
+    {
+        const gpio_num_t int_pin = int_pins[port];
+
+        if (int_pin == GPIO_NUM_NC)
+            continue;
+
+        // Configura il pin, con l'interrupt disabilitato finché la ISR non è registrata
+        const gpio_config_t int_pin_config = {
+            .intr_type    = GPIO_INTR_DISABLE,     // Disabilita l'interrupt
             .mode         = GPIO_MODE_INPUT,       // Configura il pin come input
-            .pin_bit_mask = (1ULL << int_pin_a),   // Valore del pin da configurare
+            .pin_bit_mask = (1ULL << int_pin),     // Valore del pin da configurare
             .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
             .pull_up_en   = GPIO_PULLUP_ENABLE,    // Abilita il pull-up interno sul pin
         };
 
         // Applica la configurazione al GPIO
-        status = gpio_config(&int_pin_config_a);
-
-        if (status != ESP_OK)
+        if (gpio_config(&int_pin_config) != ESP_OK)
             return MCP23017_ERR_FAIL;
 
-        // Aggiorna i campi del dispositivo per la porta A
-        device->int_pin[0]          = int_pin_a;
-        device->isr_event[0].device = device;
-        device->isr_event[0].port   = MCP23017_PORT_A;
+        hal->int_pin[port] = int_pin;
 
-        // Aggiunge l'ISR handler al GPIO specificato
-        status = gpio_isr_handler_add(device->int_pin[0], gpio_isr_handler, &device->isr_event[0]);
-
-        if (status != ESP_OK)
-            return MCP23017_ERR_FAIL;
-    }
-
-    if (int_pin_b > GPIO_NUM_NC)
-    {
-        // Configurazione del pin INTB
-        gpio_config_t int_pin_config_b = {
-            .intr_type    = GPIO_INTR_LOW_LEVEL,   // Imposta l'interrupt a livello
-            .mode         = GPIO_MODE_INPUT,       // Configura il pin come input
-            .pin_bit_mask = (1ULL << int_pin_b),   // Valore del pin da configurare
-            .pull_down_en = GPIO_PULLDOWN_DISABLE, // Disabilita il pull-down interno sul pin
-            .pull_up_en   = GPIO_PULLUP_ENABLE,    // Disabilita il pull-up interno sul pin
-        };
-
-        // Applica la configurazione al GPIO
-        status = gpio_config(&int_pin_config_b);
-
-        if (status != ESP_OK)
+        // Aggiunge l'ISR handler al GPIO
+        if (gpio_isr_handler_add(int_pin, gpio_isr_handler, &hal->isr_arg[port]) != ESP_OK)
             return MCP23017_ERR_FAIL;
 
-        // Aggiorna i campi del dispositivo per la porta B
-        device->int_pin[1]          = int_pin_b;
-        device->isr_event[1].device = device;
-        device->isr_event[1].port   = MCP23017_PORT_B;
-
-        // Aggiunge l'ISR handler al GPIO specificato
-        status = gpio_isr_handler_add(device->int_pin[1], gpio_isr_handler, &device->isr_event[1]);
-
-        if (status != ESP_OK)
+        // Imposta l'interrupt a livello basso
+        if (gpio_set_intr_type(int_pin, GPIO_INTR_LOW_LEVEL) != ESP_OK)
             return MCP23017_ERR_FAIL;
     }
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t IRAM_ATTR
-mcp23017_hal_set_int(mcp23017_t *device, const uint8_t port, const uint8_t enable)
+mcp23017_err_t mcp23017_hal_set_int(mcp23017_t *device, const uint8_t port, const uint8_t enable)
 {
     // Verifica i parametri
-    if (!device || port > 1)
+    if (!device || !device->context || port > 1)
         return MCP23017_ERR_INVALID_ARG;
 
-    // Ottiene il valore del pin di interrupt
-    const int8_t int_pin = device->int_pin[port];
+    const mcp23017_hal_t *hal = (const mcp23017_hal_t *)device->context;
+    const gpio_num_t int_pin  = hal->int_pin[port];
 
     // Verifica se il pin della porta è configurato
-    if (int_pin <= GPIO_NUM_NC)
+    if (int_pin == GPIO_NUM_NC)
         return MCP23017_ERR_INVALID_ARG;
 
     // Abilita o disabilita l'interrupt
-    esp_err_t status = enable ? gpio_intr_enable(int_pin) : gpio_intr_disable(int_pin);
+    const esp_err_t status = enable ? gpio_intr_enable(int_pin) : gpio_intr_disable(int_pin);
 
     if (status != ESP_OK)
         return MCP23017_ERR_FAIL;
