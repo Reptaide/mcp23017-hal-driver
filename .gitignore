@@ -13,3 +13,5 @@
 !driver/**
 !examples/
 !examples/**
+!docs/
+!docs/**
