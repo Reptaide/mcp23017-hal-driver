@@ -228,10 +228,17 @@ mcp23017_err_t mcp23017_hal_setup_int(
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_hal_set_int(mcp23017_t *device, const uint8_t port, const uint8_t enable)
+mcp23017_err_t mcp23017_hal_set_int(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    const uint8_t enable
+)
 {
     // Verifica i parametri
-    if (!device || !device->context || port > 1)
+    if (!device || !device->context)
+        return MCP23017_ERR_INVALID_ARG;
+
+    if (port != MCP23017_PORT_A && port != MCP23017_PORT_B)
         return MCP23017_ERR_INVALID_ARG;
 
     const mcp23017_hal_t *hal = (const mcp23017_hal_t *)device->context;

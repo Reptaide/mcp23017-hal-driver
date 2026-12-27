@@ -66,7 +66,8 @@ extern "C" {
      * @brief Configura i pin di interrupt delle porte A e B e registra la ISR.
      *
      * Richiede gpio_install_isr_service e mcp23017_set_isr_handler. La ISR disabilita l'interrupt
-     * del pin: riabilitarlo con mcp23017_hal_set_int dopo aver letto gli eventi.
+     * del pin: riabilitarlo con mcp23017_hal_set_int dopo aver letto gli eventi. INTA e INTB
+     * devono essere attivi bassi (MCP23017_CONFIG_INTPOL a 0).
      *
      * @param[in] device                Dispositivo MCP23017.
      * @param[in] int_pin_a             Pin collegato a INTA, GPIO_NUM_NC se inutilizzato.
@@ -86,15 +87,15 @@ extern "C" {
      * da una ISR.
      *
      * @param[in] device                Dispositivo MCP23017.
-     * @param[in] port                  Valore della porta (0: porta A, 1: porta B).
+     * @param[in] port                  Porta del dispositivo.
      * @param[in] enable                Stato di interrupt (0: disabilitato, 1: abilitato).
      * @retval MCP23017_ERR_OK          Successo.
      * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
      * @retval MCP23017_ERR_FAIL        Errore nell'impostare l'interrupt sull'ESP32.
      */
     mcp23017_err_t mcp23017_hal_set_int(
-        mcp23017_t *device,
-        const uint8_t port,
+        const mcp23017_t *device,
+        const mcp23017_port_t port,
         const uint8_t enable
     );
 

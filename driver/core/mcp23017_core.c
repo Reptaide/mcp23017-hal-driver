@@ -10,23 +10,24 @@
 #include "mcp23017_core.h"
 
 /**
- * @brief Macro per interrompere l'esecuzione in caso una funzione restituisca un errore.
+ * @brief Esegue una funzione e se restituisce
+ * errore, lo propaga interrompendo l'esecuzione.
  */
 #define MCP23017_ERROR_CHECK(func)                                                                 \
     do                                                                                             \
     {                                                                                              \
-        mcp23017_err_t __err = (func);                                                             \
-        if (__err != MCP23017_ERR_OK)                                                              \
-            return __err;                                                                          \
+        mcp23017_err_t err_ = (func);                                                              \
+        if (err_ != MCP23017_ERR_OK)                                                               \
+            return err_;                                                                           \
     } while (0)
 
 /**
- * @brief Macro per validare i parametri in input delle funzioni.
+ * @brief Verifica il dispositivo e la porta passati a una funzione.
  */
 #define MCP23017_INPUT_CHECK(device, port)                                                         \
     do                                                                                             \
     {                                                                                              \
-        if (!device || port > 1)                                                                   \
+        if (!(device) || ((port) != MCP23017_PORT_A && (port) != MCP23017_PORT_B))                 \
             return MCP23017_ERR_INVALID_ARG;                                                       \
     } while (0)
 
@@ -59,7 +60,7 @@ static const uint8_t MASK_REG_IOCON_BANK = 0x80U;
  * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t read_register_8(mcp23017_t *device, const uint8_t reg, uint8_t *data)
+static mcp23017_err_t read_register_8(const mcp23017_t *device, const uint8_t reg, uint8_t *data)
 {
     // Verifica i parametri
     if (!device || !data)
@@ -81,7 +82,11 @@ static mcp23017_err_t read_register_8(mcp23017_t *device, const uint8_t reg, uin
  * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t write_register_8(mcp23017_t *device, const uint8_t reg, const uint8_t data)
+static mcp23017_err_t write_register_8(
+    const mcp23017_t *device,
+    const uint8_t reg,
+    const uint8_t data
+)
 {
     // Verifica il parametro
     if (!device)
@@ -93,20 +98,19 @@ static mcp23017_err_t write_register_8(mcp23017_t *device, const uint8_t reg, co
 }
 
 /**
- * @brief Legge, modifica e scrive un byte (8 bit) dello stato del registro specificato, tramite il
- * protocollo I2C.
+ * @brief Legge, modifica e scrive i bit selezionati di un registro, tramite il protocollo I2C.
  *
  * @param[in] device                Dispositivo MCP23017.
  * @param[in] reg                   Indirizzo del registro.
  * @param[in] bitmask               Bitmask dei bit da modificare.
- * @param[in] value                 Bitmask dello stato logico dei pin (0: basso, 1: alto).
+ * @param[in] value                 Nuovo valore dei bit, già posizionati.
  * @retval MCP23017_ERR_OK          Successo.
  * @retval MCP23017_ERR_INVALID_ARG Parametri non validi.
  * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t rmw_register_8(
-    mcp23017_t *device,
+static mcp23017_err_t update_register_8(
+    const mcp23017_t *device,
     const uint8_t reg,
     const uint8_t bitmask,
     const uint8_t value
@@ -120,10 +124,7 @@ static mcp23017_err_t rmw_register_8(
     uint8_t reg_val = 0;
     MCP23017_ERROR_CHECK(read_register_8(device, reg, &reg_val));
 
-    // Imposta il valore dei pin specificati:
-    // (config & ~bitmask) azzera i valori dei pin specificati
-    // (value & bitmask) mantiene i soli valori dei pin specificati
-    // L'OR modifica lo stato precedente con la nuova configurazione
+    // Modifica i soli bit selezionati
     reg_val = (reg_val & ~bitmask) | (value & bitmask);
 
     // Scrive il nuovo stato nel registro
@@ -143,7 +144,7 @@ static mcp23017_err_t rmw_register_8(
  * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t read_register_16(mcp23017_t *device, const uint8_t reg, uint16_t *data)
+static mcp23017_err_t read_register_16(const mcp23017_t *device, const uint8_t reg, uint16_t *data)
 {
     // Verifica i parametri
     if (!device || !data)
@@ -168,7 +169,11 @@ static mcp23017_err_t read_register_16(mcp23017_t *device, const uint8_t reg, ui
  * @retval MCP23017_ERR_FAIL        Errore di comunicazione I2C.
  * @retval MCP23017_ERR_TIMEOUT     Tempo massimo della transazione I2C scaduto.
  */
-static mcp23017_err_t write_register_16(mcp23017_t *device, const uint8_t reg, const uint16_t data)
+static mcp23017_err_t write_register_16(
+    const mcp23017_t *device,
+    const uint8_t reg,
+    const uint16_t data
+)
 {
     // Verifica il parametro
     if (!device)
@@ -184,14 +189,14 @@ static mcp23017_err_t write_register_16(mcp23017_t *device, const uint8_t reg, c
  * @brief Seleziona i pin che hanno generato un interrupt sul fronte richiesto.
  *
  * @param[in] device                Dispositivo MCP23017.
- * @param[in] port                  Valore della porta (0: porta A, 1: porta B).
+ * @param[in] port                  Porta del dispositivo.
  * @param[in] intf                  Valore del registro INTF.
  * @param[in] intcap                Valore del registro INTCAP.
- * @return Bitmask dei pin (0: no interrupt, 1: altrimenti).
+ * @return Bitmask dei pin (0: nessun interrupt, 1: interrupt).
  */
 static uint8_t filter_int_source(
     const mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_port_t port,
     const uint8_t intf,
     const uint8_t intcap
 )
@@ -233,7 +238,7 @@ mcp23017_err_t mcp23017_init_core(mcp23017_t *device, const uint8_t config)
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value)
+mcp23017_err_t mcp23017_get_config(const mcp23017_t *device, uint8_t *value)
 {
     // Verifica i parametri
     if (!device || !value)
@@ -248,19 +253,27 @@ mcp23017_err_t mcp23017_get_config(mcp23017_t *device, uint8_t *value)
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_set_config(mcp23017_t *device, const uint8_t bitmask, const uint8_t value)
+mcp23017_err_t mcp23017_set_config(
+    const mcp23017_t *device,
+    const uint8_t bitmask,
+    const uint8_t value
+)
 {
     // Verifica i parametri
     if (!device || (bitmask & value & MASK_REG_IOCON_BANK))
         return MCP23017_ERR_INVALID_ARG;
 
     // Aggiorna lo stato del registro IOCON
-    MCP23017_ERROR_CHECK(rmw_register_8(device, REG_IOCON, bitmask, value));
+    MCP23017_ERROR_CHECK(update_register_8(device, REG_IOCON, bitmask, value));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_gpio(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -281,8 +294,8 @@ mcp23017_err_t mcp23017_get_gpio(mcp23017_t *device, const uint8_t port, uint8_t
 }
 
 mcp23017_err_t mcp23017_set_gpio(
-    mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
     const uint8_t gpio,
     const uint8_t value
 )
@@ -294,12 +307,12 @@ mcp23017_err_t mcp23017_set_gpio(
     const uint8_t reg_olat = REG_OLAT + port;
 
     // Aggiorna lo stato del registro OLAT
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_olat, gpio, value));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_olat, gpio, value));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_gpio_all(mcp23017_t *device, uint16_t *value)
+mcp23017_err_t mcp23017_get_gpio_all(const mcp23017_t *device, uint16_t *value)
 {
     // Verifica i parametri
     if (!device || !value)
@@ -314,7 +327,11 @@ mcp23017_err_t mcp23017_get_gpio_all(mcp23017_t *device, uint16_t *value)
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_set_gpio_all(mcp23017_t *device, const uint16_t gpio, const uint16_t value)
+mcp23017_err_t mcp23017_set_gpio_all(
+    const mcp23017_t *device,
+    const uint16_t gpio,
+    const uint16_t value
+)
 {
     // Verifica il parametro
     if (!device)
@@ -333,7 +350,11 @@ mcp23017_err_t mcp23017_set_gpio_all(mcp23017_t *device, const uint16_t gpio, co
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_direction(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_direction(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -354,8 +375,8 @@ mcp23017_err_t mcp23017_get_direction(mcp23017_t *device, const uint8_t port, ui
 }
 
 mcp23017_err_t mcp23017_set_direction(
-    mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
     const uint8_t gpio,
     const uint8_t value
 )
@@ -367,12 +388,16 @@ mcp23017_err_t mcp23017_set_direction(
     const uint8_t reg_iodir = REG_IODIR + port;
 
     // Aggiorna lo stato del registro IODIR
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_iodir, gpio, value));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_iodir, gpio, value));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_polarity(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_polarity(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -393,8 +418,8 @@ mcp23017_err_t mcp23017_get_polarity(mcp23017_t *device, const uint8_t port, uin
 }
 
 mcp23017_err_t mcp23017_set_polarity(
-    mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
     const uint8_t gpio,
     const uint8_t value
 )
@@ -406,12 +431,16 @@ mcp23017_err_t mcp23017_set_polarity(
     const uint8_t reg_ipol = REG_IPOL + port;
 
     // Aggiorna lo stato del registro IPOL
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_ipol, gpio, value));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_ipol, gpio, value));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_pullup(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_pullup(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -432,8 +461,8 @@ mcp23017_err_t mcp23017_get_pullup(mcp23017_t *device, const uint8_t port, uint8
 }
 
 mcp23017_err_t mcp23017_set_pullup(
-    mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
     const uint8_t gpio,
     const uint8_t value
 )
@@ -445,20 +474,22 @@ mcp23017_err_t mcp23017_set_pullup(
     const uint8_t reg_gppu = REG_GPPU + port;
 
     // Aggiorna lo stato del registro GPPU
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gppu, gpio, value));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_gppu, gpio, value));
 
     return MCP23017_ERR_OK;
 }
 
 mcp23017_err_t mcp23017_attach_int(
     mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_port_t port,
     const uint8_t gpio,
-    const uint8_t mode
+    const mcp23017_int_mode_t mode
 )
 {
     // Verifica i parametri
-    if (!device || port > 1 || mode > 2)
+    MCP23017_INPUT_CHECK(device, port);
+
+    if (mode != MCP23017_INT_BOTH && mode != MCP23017_INT_FALLING && mode != MCP23017_INT_RISING)
         return MCP23017_ERR_INVALID_ARG;
 
     // Seleziona il valore del registro in base alla porta
@@ -466,7 +497,7 @@ mcp23017_err_t mcp23017_attach_int(
     const uint8_t reg_intcon  = REG_INTCON + port;
 
     // Disabilita la comparazione dei bit con DEFVAL impostando a zero INTCON
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_intcon, gpio, 0x00));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_intcon, gpio, 0x00));
 
     // Legge la porta per ignorare i cambi avvenuti prima dell'abilitazione
     uint8_t dummy = 0;
@@ -480,12 +511,16 @@ mcp23017_err_t mcp23017_attach_int(
     device->int_falling[port] = (device->int_falling[port] & ~gpio) | falling;
 
     // Abilita gli interrupt sui pin
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpinten, gpio, gpio));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_gpinten, gpio, gpio));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_detach_int(mcp23017_t *device, const uint8_t port, const uint8_t gpio)
+mcp23017_err_t mcp23017_detach_int(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    const uint8_t gpio
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -496,18 +531,22 @@ mcp23017_err_t mcp23017_detach_int(mcp23017_t *device, const uint8_t port, const
     const uint8_t reg_defval  = REG_DEFVAL + port;
 
     // Disabilita gli interrupt sui pin
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_gpinten, gpio, 0x00));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_gpinten, gpio, 0x00));
 
     // Resetta lo stato del registro INTCON
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_intcon, gpio, 0x00));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_intcon, gpio, 0x00));
 
     // Resetta lo stato del registro DEFVAL
-    MCP23017_ERROR_CHECK(rmw_register_8(device, reg_defval, gpio, 0x00));
+    MCP23017_ERROR_CHECK(update_register_8(device, reg_defval, gpio, 0x00));
 
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_int_state(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_int_state(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -527,7 +566,11 @@ mcp23017_err_t mcp23017_get_int_state(mcp23017_t *device, const uint8_t port, ui
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_int_source(mcp23017_t *device, const uint8_t port, uint8_t *value)
+mcp23017_err_t mcp23017_get_int_source(
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
+    uint8_t *value
+)
 {
     // Verifica i parametri
     MCP23017_INPUT_CHECK(device, port);
@@ -548,13 +591,16 @@ mcp23017_err_t mcp23017_get_int_source(mcp23017_t *device, const uint8_t port, u
 }
 
 mcp23017_err_t mcp23017_get_int_event(
-    mcp23017_t *device,
-    const uint8_t port,
+    const mcp23017_t *device,
+    const mcp23017_port_t port,
     uint8_t *source,
     uint8_t *state
 )
 {
-    if (!device || !source || !state || port > 1)
+    // Verifica i parametri
+    MCP23017_INPUT_CHECK(device, port);
+
+    if (!source || !state)
         return MCP23017_ERR_INVALID_ARG;
 
     // Lettura della sorgente di interrupt
@@ -579,7 +625,11 @@ mcp23017_err_t mcp23017_get_int_event(
     return MCP23017_ERR_OK;
 }
 
-mcp23017_err_t mcp23017_get_int_event_all(mcp23017_t *device, uint16_t *source, uint16_t *state)
+mcp23017_err_t mcp23017_get_int_event_all(
+    const mcp23017_t *device,
+    uint16_t *source,
+    uint16_t *state
+)
 {
     // Verifica i parametri
     if (!device || !source || !state)

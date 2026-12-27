@@ -118,7 +118,7 @@ static void mcp23017_task(void *arg)
         } while (src_a || src_b);
 
         // Attiva nuovamente l'interrupt sul pin
-        mcp23017_hal_set_int(device, (uint8_t)port, 1);
+        mcp23017_hal_set_int(device, port, 1);
     }
 }
 
